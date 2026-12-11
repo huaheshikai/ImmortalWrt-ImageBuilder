@@ -1,4 +1,4 @@
-import catalog from '../catalog.json' with { type: 'json' };
+import catalog from './catalog.json' with { type: 'json' };
 
 const repo = 'huaheshikai/ImmortalWrt-ImageBuilder';
 const reply = (status, message, extra = {}) => Response.json({ message, ...extra }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -35,7 +35,7 @@ export function validateBuild(body) {
   return { workflow, inputs };
 }
 
-export async function onRequestPost({ request, env }) {
+export async function handleBuild({ request, env }) {
   if (!env.GITHUB_TOKEN) return reply(503, '服务尚未配置构建密钥。');
   if (request.headers.get('Origin') !== new URL(request.url).origin) return reply(403, '请求来源不允许。');
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415, '请使用 JSON 提交。');
@@ -58,7 +58,7 @@ export async function onRequestPost({ request, env }) {
   } catch { return reply(400, '请求内容格式错误。'); }
   let build;
   try { build = validateBuild(body); } catch (error) { return reply(400, error.message); }
-  const headers = { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'ImmortalWrt-Pages', 'Content-Type': 'application/json' };
+  const headers = { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'ImmortalWrt-Workers', 'Content-Type': 'application/json' };
   try {
     const metadata = await fetch(`https://api.github.com/repos/${repo}`, { headers, signal: AbortSignal.timeout(15000) });
     if (!metadata.ok) return reply(502, '无法读取目标仓库，请检查 GitHub Token 的仓库权限。');

@@ -3,7 +3,7 @@
 
 ## 网页选择插件并构建
 
-新增 Cloudflare Pages 中文固件工坊：选择设备、版本和软件包，直接启动现有 Actions。部署步骤见 [Cloudflare Pages 部署说明](PAGES.md)。
+新增 Cloudflare Workers 中文固件工坊：选择设备、版本和软件包，直接启动现有 Actions。部署步骤见 [Cloudflare Workers 部署说明](WORKERS.md)。
 
 **⚠️ 重要声明**
 

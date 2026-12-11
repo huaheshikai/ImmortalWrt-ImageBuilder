@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import catalog from '../functions/catalog.json' with { type: 'json' };
-import { validateBuild, onRequestPost } from '../functions/api/build.js';
+import catalog from '../worker/catalog.json' with { type: 'json' };
+import { validateBuild, handleBuild } from '../worker/build.js';
 const workflow = catalog.workflows.find(w => w.id === 'build-x86-64-25.12.x.yml');
 const body = () => ({ workflow: workflow.id, inputs: {}, selection: [] });
 const context = (payload = body(), changes = {}) => ({ request: new Request('https://builder.example/api/build', { method: 'POST', headers: { Origin: 'https://builder.example', 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), env: { GITHUB_TOKEN: 'private-token', ...changes } });
@@ -21,15 +21,15 @@ test('rejects conflicts and skipping imagebuilder with selected plugins', () => 
 test('origin and configuration reject before GitHub', async () => {
   const saved = globalThis.fetch; globalThis.fetch = () => { throw new Error('must not call GitHub'); };
   try {
-    const ctx = context(); ctx.request = new Request('https://builder.example/api/build', { method: 'POST', body: '{}' }); assert.equal((await onRequestPost(ctx)).status, 403);
-    assert.equal((await onRequestPost(context(body(), { GITHUB_TOKEN: '' }))).status, 503);
+    const ctx = context(); ctx.request = new Request('https://builder.example/api/build', { method: 'POST', body: '{}' }); assert.equal((await handleBuild(ctx)).status, 403);
+    assert.equal((await handleBuild(context(body(), { GITHUB_TOKEN: '' }))).status, 503);
   } finally { globalThis.fetch = saved; }
 });
 test('dispatch requires no password and uses fixed repository and default branch without leaking secrets', async () => {
   const saved = globalThis.fetch; const calls = [];
   globalThis.fetch = async (url, init) => { calls.push({ url, init }); return calls.length === 1 ? Response.json({ default_branch: 'main' }) : new Response(null, { status: 204 }); };
   try {
-    const response = await onRequestPost(context()); assert.equal(response.status, 202);
+    const response = await handleBuild(context()); assert.equal(response.status, 202);
     assert.equal(calls.length, 2); assert.match(calls[1].url, /huaheshikai\/ImmortalWrt-ImageBuilder/);
     const payload = JSON.parse(calls[1].init.body); assert.equal(payload.ref, 'main'); assert.equal(payload.inputs.package_selection, '[]');
     const result = await response.text(); assert.ok(!result.includes('private-token'));
@@ -38,7 +38,7 @@ test('dispatch requires no password and uses fixed repository and default branch
 test('GitHub rejection and connection failure give actionable messages', async () => {
   const saved = globalThis.fetch;
   try {
-    globalThis.fetch = async () => new Response(null, { status: 403 }); assert.equal((await onRequestPost(context())).status, 502);
-    globalThis.fetch = async () => { throw new Error('private-token'); }; const response = await onRequestPost(context()); assert.equal(response.status, 502); assert.ok(!(await response.text()).includes('private-token'));
+    globalThis.fetch = async () => new Response(null, { status: 403 }); assert.equal((await handleBuild(context())).status, 502);
+    globalThis.fetch = async () => { throw new Error('private-token'); }; const response = await handleBuild(context()); assert.equal(response.status, 502); assert.ok(!(await response.text()).includes('private-token'));
   } finally { globalThis.fetch = saved; }
 });

@@ -8,6 +8,11 @@ with sync_playwright() as p:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto('http://127.0.0.1:8788')
     page.wait_for_load_state('networkidle')
+    assert page.request.get('http://127.0.0.1:8788/catalog.json').status == 200
+    unsupported = page.request.get('http://127.0.0.1:8788/api/build')
+    assert unsupported.status == 405
+    assert 'application/json' in unsupported.headers['content-type']
+    assert page.request.get('http://127.0.0.1:8788/api/missing').status == 404
     assert page.locator('#family').input_value() == 'x86-64'
     assert page.locator('#version').input_value() == '25.12'
     default_count = page.locator('#packages input:checked').count()

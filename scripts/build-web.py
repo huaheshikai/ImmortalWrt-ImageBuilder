@@ -33,5 +33,5 @@ for path in sorted((ROOT / '.github/workflows').glob('build*.yml')):
     workflows.append({'id': path.name, 'name': str(doc['name']), 'family': family, 'version': version, 'inputs': fields})
 data = {'workflows': workflows, 'packages': {v: packages(v) for v in ['24.10', '25.12']}, 'fallbackModels': FALLBACK_MODELS}
 (out / 'catalog.json').write_text(json.dumps(data, ensure_ascii=False))
-(ROOT / 'functions/catalog.json').write_text(json.dumps(data, ensure_ascii=False))
+(ROOT / 'worker/catalog.json').write_text(json.dumps(data, ensure_ascii=False))
 print(f'Generated {len(workflows)} workflows')

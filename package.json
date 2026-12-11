@@ -1,13 +1,13 @@
 {
-  "name": "immortalwrt-pages",
+  "name": "immortalwrt-workers",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "python3 scripts/build-pages.py",
+    "build": "python3 scripts/build-web.py",
     "test": "node --test tests/*.test.js && python3 -m unittest discover -s tests -p 'test_*.py'",
-    "dev": "wrangler pages dev dist",
+    "dev": "wrangler dev",
     "predeploy": "npm run build",
-    "deploy": "wrangler pages deploy dist --project-name immortalwrt-builder"
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

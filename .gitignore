@@ -3,4 +3,4 @@ dist/
 .wrangler/
 .dev.vars
 __pycache__/
-functions/catalog.json
+worker/catalog.json
