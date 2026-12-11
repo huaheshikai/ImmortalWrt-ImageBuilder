@@ -31,7 +31,19 @@ for path in sorted((ROOT / '.github/workflows').glob('build*.yml')):
         value['default'] = str(value.get('default', value['options'][0] if value['options'] else '')).lower() if value['type'] == 'boolean' else str(value.get('default', value['options'][0] if value['options'] else ''))
         fields.append(value)
     workflows.append({'id': path.name, 'name': str(doc['name']), 'family': family, 'version': version, 'inputs': fields})
-data = {'workflows': workflows, 'packages': {v: packages(v) for v in ['24.10', '25.12']}, 'fallbackModels': FALLBACK_MODELS}
+devices = {}
+for workflow in workflows:
+    field = next((f for f in workflow['inputs'] if f['name'] in ('openwrt_board', 'openwrt_soc')), None)
+    if field is None and workflow['family'] not in ('x86-64', 'x86-64 ISO', 'QEMU ARM64', 'N1'):
+        field = next((f for f in workflow['inputs'] if f['name'] == 'profile'), None)
+    models = field['options'] if field else [workflow['family']]
+    for model in models:
+        key = workflow['family'] + ':' + model
+        if key not in devices:
+            vendor = next((name for prefix, name in [('friendlyarm_', '友善 FriendlyARM '), ('glinet_', 'GL.iNet '), ('xiaomi_', '小米 '), ('rpi-', '树莓派 '), ('phicomm_', '斐讯 '), ('radxa_', '瑞莎 Radxa ')] if model.startswith(prefix)), '')
+            devices[key] = {'id': key, 'model': model, 'name': vendor + (model.split('_', 1)[1] if vendor and '_' in model else model).replace('_', ' ').replace('nanopi-', 'NanoPi '), 'family': workflow['family'], 'inputName': field['name'] if field else None, 'workflows': []}
+        devices[key]['workflows'].append(workflow['id'])
+data = {'devices': list(devices.values()), 'workflows': workflows, 'packages': {v: packages(v) for v in ['24.10', '25.12']}, 'fallbackModels': FALLBACK_MODELS}
 (out / 'catalog.json').write_text(json.dumps(data, ensure_ascii=False))
 (ROOT / 'worker/catalog.json').write_text(json.dumps(data, ensure_ascii=False))
 print(f'Generated {len(workflows)} workflows')

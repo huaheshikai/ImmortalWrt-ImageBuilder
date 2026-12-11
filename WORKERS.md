@@ -20,7 +20,7 @@
    ```
 
 3. 在 Worker 的 **设置 → 变量和机密** 添加运行时加密密钥 `GITHUB_TOKEN`。GitHub fine-grained Token 仅选择目标仓库，授予 Actions 读写、Contents 读取权限。这个 Token 用于 GitHub 构建，不是 Cloudflare 部署凭据。
-4. 重新部署，访问原来的 `workers.dev` 域名，选择插件并提交。GitHub Actions 中查看构建结果，Releases 中下载固件。
+4. 重新部署，访问原来的 `workers.dev` 域名，搜索并选择软路由型号，点击下一步选择软件包，再提交构建。GitHub Actions 中查看构建结果，Releases 中下载固件。
 
 `wrangler.toml` 的 `name` 必须与现有 Worker 名称一致，当前为 `immortalwrt-imagebuilder`。使用 Node.js 22 或更新版本及 Python 3。Wrangler 自动上传 `dist` 的静态资源并打包 `worker/index.js`；无需单独配置 Pages 输出目录或 Pages API 权限。
 
@@ -53,6 +53,7 @@ npm run deploy
 
 ## 软件包与接口行为
 
+- 先搜索设备型号，再进入定制步骤；设备目录来自现有工作流的机型选项，自动关联平台、版本和型号参数。软件包列表只显示加粗黑色名称，保留搜索、分类、恢复默认和冲突检查。
 - 从 `shell/custom-packages.sh`（24.10）和 `shell/apk-custom-packages.sh`（25.12）生成插件目录，覆盖 15 条现有构建工作流。修改脚本或工作流后需重新构建部署。`worker/catalog.json` 和 `dist/` 为生成文件。
 - 每条脚本包组合对应一组插件；依赖、重复包和 `-包名` 排除项一起处理。未传 `package_selection` 保留默认，`[]` 清空可选插件。基础包、Docker、商店和设备专用包仍由原脚本管理。
 - Run 与 Quickfile、Clashoo 与 Nikki 禁止同时选择；跳过 ImageBuilder 时须清空插件。首页插件可能依赖商店，取消商店开关不能排除其依赖。

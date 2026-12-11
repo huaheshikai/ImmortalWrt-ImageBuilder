@@ -32,6 +32,21 @@ class CatalogTests(unittest.TestCase):
             doc = yaml.safe_load(source)
             self.assertIn('package_selection', doc[True]['workflow_dispatch']['inputs'])
             self.assertLess(source.index('Apply package selection'), source.index('Set executable permissions'))
+    def test_device_workflow_mapping(self):
+        data = json.loads((ROOT / 'worker/catalog.json').read_text())
+        workflows = {w['id']: w for w in data['workflows']}
+        self.assertGreater(len(data['devices']), 500)
+        self.assertEqual(set(workflows), {w for d in data['devices'] for w in d['workflows']})
+        for device in data['devices']:
+            for identifier in device['workflows']:
+                workflow = workflows[identifier]
+                self.assertEqual(device['family'], workflow['family'])
+                if device['inputName']:
+                    field = next(f for f in workflow['inputs'] if f['name'] == device['inputName'])
+                    self.assertIn(device['model'], field['options'])
+        x86 = next(d for d in data['devices'] if d['family'] == 'x86-64')
+        self.assertIsNone(x86['inputName'])
+
     def test_apply_in_isolated_copy(self):
         import shutil
         with tempfile.TemporaryDirectory() as folder:
