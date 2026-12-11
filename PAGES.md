@@ -10,6 +10,21 @@
 4. `wrangler.toml` 配置 `BUILD_LIMITER` 限流绑定：同一 IP 每分钟最多 5 次提交。绑定缺失时接口拒绝构建。Cloudflare 的限流为地域内近似计数，不是全局构建配额；有多人使用时建议同时在 Cloudflare 安全规则设置 `/api/build` 限流。
 5. 重新部署，在正式 Pages 域名选择插件并提交，前往 Actions 检查排队及构建结果，从 Releases 下载固件。
 
+### 使用命令行部署
+
+本项目是 Pages 项目，部署命令为 `wrangler pages deploy`。仓库已提供 `npm run deploy`，会先生成静态页面和软件包目录，再上传 Pages 静态资源与 Functions。
+
+```bash
+pip install -r requirements-pages.txt
+npm ci
+npx wrangler login
+npm run deploy
+```
+
+默认 Pages 项目名为 `immortalwrt-builder`。已有项目使用不同名称时，执行 `npm run build` 后运行 `npx wrangler pages deploy dist --project-name 你的项目名`。
+
+如果 Cloudflare 的构建设置显示部署命令 `npx wrangler deploy`，需要改为 `npx wrangler pages deploy dist --project-name immortalwrt-builder`；构建命令继续使用上面的依赖安装与构建命令。若当前创建的是 Workers 项目，请返回 **Workers & Pages** 创建 **Pages** 项目，连接仓库并设置输出目录 `dist`。Pages Git 集成会自动部署构建结果，无需另设部署命令。
+
 预览环境也需要独立配置密钥；不需要可用构建的预览环境应保持密钥为空。不要将密钥放入构建变量、代码、静态文件或 Git。页面不保存 PPPoE 凭据；后端不记录请求体。构建中的 PPPoE 配置仍会写入最终固件，下载者能够读取。
 
 ## 本地开发与验证
