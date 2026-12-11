@@ -26,6 +26,17 @@
 
 构建预览若配置独立部署命令，可使用 `npx wrangler versions upload`。生产和预览环境的访问控制及运行时密钥由部署者分别管理。
 
+### 已配置 GITHUB_TOKEN 仍提示缺少密钥
+
+此提示表示处理请求的 Worker 版本未读取到运行时 `GITHUB_TOKEN`，此时尚未请求 GitHub，与 Token 的仓库权限无关。
+
+- 在当前访问域名对应的 Worker **设置 → 变量和机密** 中，使用精确名称 `GITHUB_TOKEN`，类型选择 **机密**，填写非空 Token，并完成保存和部署；只保存到尚未部署的版本不会更新线上服务。
+- 确认访问的是已部署该机密的生产域名或预览版本。独立环境需分别配置，旧版本预览链接不会自动变成新版本。
+- Workers Builds 的构建变量、GitHub 仓库 Secrets 和本地 Shell 环境变量不会自动成为 Worker 的运行时绑定。
+- `wrangler.toml` 使用 `keep_vars = true` 保留控制台配置的普通运行时变量；Token 仍应保存为机密。Wrangler 默认不会删除已部署的机密。
+
+也可在仓库根目录执行 `npx wrangler secret put GITHUB_TOKEN`，按提示输入 Token，将运行时机密更新到配置中的 Worker。独立命名环境需附加对应的 `--env` 参数。不要把 Token 粘贴到命令参数、源码或聊天中。
+
 ## 本地开发与命令行部署
 
 ```bash

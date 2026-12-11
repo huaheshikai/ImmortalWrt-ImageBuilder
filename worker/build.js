@@ -36,7 +36,7 @@ export function validateBuild(body) {
 }
 
 export async function handleBuild({ request, env }) {
-  if (!env.GITHUB_TOKEN) return reply(503, '服务尚未配置构建密钥。');
+  if (!env.GITHUB_TOKEN) return reply(503, '当前 Worker 版本未读取到 GITHUB_TOKEN。请在此 Worker 的设置 → 变量和机密中添加同名运行时机密，并部署到当前访问的环境。');
   if (request.headers.get('Origin') !== new URL(request.url).origin) return reply(403, '请求来源不允许。');
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415, '请使用 JSON 提交。');
   let body;

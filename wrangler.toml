@@ -1,6 +1,8 @@
 name = "immortalwrt-imagebuilder"
 main = "worker/index.js"
 compatibility_date = "2026-12-01"
+# Preserve runtime variables configured in the Cloudflare dashboard on deployment.
+keep_vars = true
 
 [assets]
 directory = "./dist"
