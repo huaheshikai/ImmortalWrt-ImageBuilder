@@ -1,0 +1,49 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from catalog import packages, validate_selection, ROOT
+
+class CatalogTests(unittest.TestCase):
+    def test_defaults_and_tokens(self):
+        for version in ['24.10', '25.12']:
+            items = packages(version)
+            self.assertGreater(len(items), 100)
+            self.assertEqual(len(items), len({p['id'] for p in items}))
+            tokens = validate_selection(items, [p['id'] for p in items if p['default']])
+            self.assertIn('luci-app-run', tokens)
+            self.assertEqual(validate_selection(items, []), [])
+            with self.assertRaises(ValueError): validate_selection(items, ['unknown'])
+    def test_conflicts_and_exclusions(self):
+        items = packages('24.10')
+        ids = [p['id'] for p in items if 'luci-app-run' in p['packages'] or 'luci-app-quickfile' in p['packages']]
+        with self.assertRaises(ValueError): validate_selection(items, ids)
+        advanced = next(p for p in items if 'luci-app-advancedplus' in p['packages'])
+        self.assertIn('-luci-app-argon-config', validate_selection(items, [advanced['id']]))
+    def test_workflow_wiring(self):
+        import yaml
+        for path in (ROOT / '.github/workflows').glob('build*.yml'):
+            source = path.read_text()
+            if '/shell:' not in source: continue
+            doc = yaml.safe_load(source)
+            self.assertIn('package_selection', doc[True]['workflow_dispatch']['inputs'])
+            self.assertLess(source.index('Apply package selection'), source.index('Set executable permissions'))
+    def test_apply_in_isolated_copy(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copytree(ROOT / 'scripts', root / 'scripts')
+            shutil.copytree(ROOT / 'shell', root / 'shell')
+            before = (root / 'shell/custom-packages.sh').read_text()
+            command = [sys.executable, str(root / 'scripts/apply-selection.py'), '--version', '24.10']
+            subprocess.run(command, env={**os.environ, 'PACKAGE_SELECTION': ''}, check=True, capture_output=True)
+            self.assertEqual(before, (root / 'shell/custom-packages.sh').read_text())
+            subprocess.run(command, env={**os.environ, 'PACKAGE_SELECTION': '[]'}, check=True, capture_output=True)
+            self.assertIn('CUSTOM_PACKAGES=""', (root / 'shell/custom-packages.sh').read_text())
+            invalid = subprocess.run(command, env={**os.environ, 'PACKAGE_SELECTION': '["$(touch BAD)"]'}, capture_output=True)
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertFalse((root / 'BAD').exists())

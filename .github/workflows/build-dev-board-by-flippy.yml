@@ -2,6 +2,10 @@ name: Build Dev Board Firmware(Flippy)
 on:
   workflow_dispatch:
     inputs:
+      package_selection:
+        description: "插件标识 JSON 数组；留空沿用默认，[] 清空可选插件"
+        required: false
+        type: string
       luci_version:
         description: "选择luci版本"
         required: false
@@ -99,6 +103,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Apply package selection
+        env:
+          PACKAGE_SELECTION: ${{ inputs.package_selection }}
+        run: python3 scripts/apply-selection.py --version 24.10
 
       - name: Set executable permissions
         run: chmod +x ${{ github.workspace }}/n1/build.sh

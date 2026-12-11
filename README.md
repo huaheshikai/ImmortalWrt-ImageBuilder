@@ -1,6 +1,10 @@
 # [新手指导](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻
 # ImmortalWrt-ImageBuilder
 
+## 网页选择插件并构建
+
+新增 Cloudflare Pages 中文固件工坊：选择设备、版本和软件包，直接启动现有 Actions。部署步骤见 [Cloudflare Pages 部署说明](PAGES.md)。
+
 **⚠️ 重要声明**
 
 > **本项目为个人独立维护的第三方项目(脚本)，与 ImmortalWrt 官方没有关联。** <br>

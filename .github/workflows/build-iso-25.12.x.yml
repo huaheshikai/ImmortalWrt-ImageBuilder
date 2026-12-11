@@ -8,6 +8,10 @@ name: Build 25.12.x ISO x86-64
 on:
   workflow_dispatch:
     inputs:
+      package_selection:
+        description: "插件标识 JSON 数组；留空沿用默认，[] 清空可选插件"
+        required: false
+        type: string
       luci_version:
         description: "选择luci版本"
         required: false
@@ -65,6 +69,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Mask PPPoE credentials
+        run: python3 scripts/mask-credentials.py
+
+      - name: Apply package selection
+        env:
+          PACKAGE_SELECTION: ${{ inputs.package_selection }}
+        run: python3 scripts/apply-selection.py --version 25.12
 
       - name: Set executable permissions
         run: chmod +x ${{ github.workspace }}/x86-64/build25.sh

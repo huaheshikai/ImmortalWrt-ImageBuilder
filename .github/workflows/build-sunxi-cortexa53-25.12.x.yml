@@ -3,6 +3,10 @@ name: Build 25.12.x sunxi-cortexa53
 on:
   workflow_dispatch:
     inputs:
+      package_selection:
+        description: "插件标识 JSON 数组；留空沿用默认，[] 清空可选插件"
+        required: false
+        type: string
       profile:
         type: choice
         description: "请选择开发板型号"
@@ -64,6 +68,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Apply package selection
+        env:
+          PACKAGE_SELECTION: ${{ inputs.package_selection }}
+        run: python3 scripts/apply-selection.py --version 25.12
 
       - name: Set executable permissions
         run: |

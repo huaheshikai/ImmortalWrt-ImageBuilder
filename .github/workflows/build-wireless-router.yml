@@ -20,6 +20,10 @@ name: Build 24.10.x Wireless Router
 on:
   workflow_dispatch:
     inputs:
+      package_selection:
+        description: "插件标识 JSON 数组；留空沿用默认，[] 清空可选插件"
+        required: false
+        type: string
       profile:
         type: choice
         description: "请选择mtk路由器型号"
@@ -529,6 +533,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Mask PPPoE credentials
+        run: python3 scripts/mask-credentials.py
+
+      - name: Apply package selection
+        env:
+          PACKAGE_SELECTION: ${{ inputs.package_selection }}
+        run: python3 scripts/apply-selection.py --version 24.10
 
       - name: Set executable permissions
         run: |
