@@ -4,7 +4,7 @@ import catalog from '../functions/catalog.json' with { type: 'json' };
 import { validateBuild, onRequestPost } from '../functions/api/build.js';
 const workflow = catalog.workflows.find(w => w.id === 'build-x86-64-25.12.x.yml');
 const body = () => ({ workflow: workflow.id, inputs: {}, selection: [] });
-const context = (payload = body(), changes = {}) => ({ request: new Request('https://builder.example/api/build', { method: 'POST', headers: { Origin: 'https://builder.example', 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), env: { GITHUB_TOKEN: 'private-token', BUILD_LIMITER: { limit: async () => ({ success: true }) }, ...changes } });
+const context = (payload = body(), changes = {}) => ({ request: new Request('https://builder.example/api/build', { method: 'POST', headers: { Origin: 'https://builder.example', 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), env: { GITHUB_TOKEN: 'private-token', ...changes } });
 test('all workflows preserve defaults and allow empty selection', () => {
   assert.equal(catalog.workflows.length, 15);
   for (const w of catalog.workflows) { const result = validateBuild({ workflow: w.id, inputs: {}, selection: [] }); assert.equal(result.inputs.package_selection, '[]'); }
@@ -18,11 +18,9 @@ test('rejects conflicts and skipping imagebuilder with selected plugins', () => 
   const w = catalog.workflows.find(w => w.id === 'build-N1.yml');
   assert.throws(() => validateBuild({ workflow: w.id, inputs: { skip_imagebuilder: 'true' }, selection: [catalog.packages['24.10'][0].id] }));
 });
-test('origin, configuration and rate limits reject before GitHub', async () => {
+test('origin and configuration reject before GitHub', async () => {
   const saved = globalThis.fetch; globalThis.fetch = () => { throw new Error('must not call GitHub'); };
   try {
-    assert.equal((await onRequestPost(context(body(), { BUILD_LIMITER: undefined }))).status, 503);
-    assert.equal((await onRequestPost(context(body(), { BUILD_LIMITER: { limit: async () => ({ success: false }) } }))).status, 429);
     const ctx = context(); ctx.request = new Request('https://builder.example/api/build', { method: 'POST', body: '{}' }); assert.equal((await onRequestPost(ctx)).status, 403);
     assert.equal((await onRequestPost(context(body(), { GITHUB_TOKEN: '' }))).status, 503);
   } finally { globalThis.fetch = saved; }

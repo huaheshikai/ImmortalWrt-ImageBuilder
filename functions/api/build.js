@@ -39,10 +39,6 @@ export async function onRequestPost({ request, env }) {
   if (!env.GITHUB_TOKEN) return reply(503, '服务尚未配置构建密钥。');
   if (request.headers.get('Origin') !== new URL(request.url).origin) return reply(403, '请求来源不允许。');
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415, '请使用 JSON 提交。');
-  // A fail-closed, deployment-configured Cloudflare rate limiting binding.
-  if (!env.BUILD_LIMITER) return reply(503, '服务尚未配置请求限流。');
-  const limit = await env.BUILD_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') || 'unknown' });
-  if (!limit.success) return reply(429, '请求过于频繁，请一分钟后重试。');
   let body;
   try {
     const reader = request.body?.getReader();

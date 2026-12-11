@@ -7,7 +7,7 @@
 1. 将本次修改提交并推送到目标仓库默认分支，确保新增的 `package_selection` 输入已上线。
 2. 在 Cloudflare 中创建 **Pages** 项目，连接此 GitHub 仓库。选择无框架，项目根目录为仓库根目录，构建命令为 `pip install -r requirements-pages.txt && npm ci && npm run build`，输出目录为 `dist`。使用 Node.js 22 或更新版本及 Python 3。
 3. 在项目设置中添加 **加密密钥** `GITHUB_TOKEN`。GitHub fine-grained Token 仅选择当前仓库，授予 Actions 读写及 Contents 读取权限；按 GitHub 要求完成组织批准，并设置有效期。
-4. `wrangler.toml` 配置 `BUILD_LIMITER` 限流绑定：同一 IP 每分钟最多 5 次提交。绑定缺失时接口拒绝构建。Cloudflare 的限流为地域内近似计数，不是全局构建配额；有多人使用时建议同时在 Cloudflare 安全规则设置 `/api/build` 限流。
+4. 访问验证由部署者自行配置。Pages 不支持 `wrangler.toml` 中的 `ratelimits` 绑定；如需请求限流，可在 Cloudflare 控制台为 `/api/build` 配置适用的安全规则。
 5. 重新部署，在正式 Pages 域名选择插件并提交，前往 Actions 检查排队及构建结果，从 Releases 下载固件。
 
 ### 使用命令行部署
