@@ -1,21 +1,136 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ImmortalWrt · 固件定制</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.js"></script></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ImmortalWrt · OpenWrt 固件工坊</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
 <body>
-<header><a class="brand" href="./">◈ <span>ImmortalWrt<span class="brand-sub">固件定制</span></span></a><a href="https://github.com/huaheshikai/ImmortalWrt-ImageBuilder/actions" target="_blank" rel="noopener noreferrer">查看构建 ↗</a></header>
-<main>
-<section class="intro"><h1>定制适合你的软路由固件</h1><p>搜索设备型号，选择软件包，构建你的 ImmortalWrt / OpenWrt。</p></section>
-<nav class="steps" aria-label="定制步骤"><span id="step-device" class="active" aria-current="step">1　选择型号</span><span class="step-arrow" aria-hidden="true">→</span><span id="step-packages">2　定制固件</span></nav>
-<div id="load-error" role="alert"></div>
-<section id="device-stage" class="panel device-panel" aria-labelledby="device-heading">
-<h2 id="device-heading">搜索软路由型号</h2><label for="device-search">输入设备名称或型号</label><input type="search" id="device-search" placeholder="例如：x86、R3S、GL-MT6000、树莓派…" autocomplete="off" aria-controls="device-results"><p id="device-count" class="hint" role="status"></p><div id="device-results" aria-label="匹配的设备"></div><p id="device-empty" hidden class="hint">没有找到该型号，请尝试品牌名或其他关键词。</p><div class="device-actions"><p id="chosen-device" role="status">请选择一个型号</p><button type="button" id="next" class="primary" disabled>下一步 →</button></div>
-</section>
-<section id="build-stage" hidden aria-label="定制固件">
-<div class="target-bar"><div><strong id="device-title"></strong><span id="device-platform" class="hint"></span></div><button id="change-device" type="button" class="text-button">← 重新选择型号</button></div>
-<div class="layout">
-<section class="panel packages-panel"><div class="section-title"><h2>选择软件包</h2><span id="count" class="badge"></span></div><div class="toolbar"><input type="search" id="search" placeholder="搜索软件包…" aria-label="搜索插件"><select id="category" aria-label="插件分类"><option value="">全部分类</option></select></div><div class="tools"><label class="inline"><input type="checkbox" id="only-selected">只看已选</label><div><button type="button" id="reset" class="text-button">恢复默认</button><button type="button" id="clear" class="text-button">清空选择</button></div></div><p id="conflict" role="alert" class="warning"></p><div id="packages"></div><p id="empty" hidden class="hint">没有符合条件的软件包。</p></section>
-<aside><section class="panel"><h2>构建配置</h2><label>版本系列<select id="version"></select></label><label id="workflow-label">发行版 / 构建方式<select id="workflow"></select></label><p class="hint" id="workflow-note"></p><details><summary>高级参数</summary><div id="parameters"></div></details></section><section class="panel summary"><h2>开始构建</h2><p id="target-summary"></p><p id="selection-summary" class="hint"></p><details><summary>已选软件包</summary><div id="selected-list"></div></details><form id="build-form"><button id="submit" class="primary" type="submit">开始构建 ↗</button></form><p id="status" role="status" aria-live="polite"></p><a id="actions-link" hidden target="_blank" rel="noopener noreferrer">前往 Actions 查看构建 ↗</a></section></aside>
-</div>
-</section>
-</main><footer>ImmortalWrt ImageBuilder <span>Cloudflare Workers · GitHub Actions</span></footer>
-</body></html>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        <span class="brand-text">
+          <strong>固件定制工坊</strong>
+          <span class="brand-sub">ImmortalWrt · OpenWrt</span>
+        </span>
+      </a>
+      <a class="header-link" href="https://github.com/huaheshikai/ImmortalWrt-ImageBuilder/actions" target="_blank" rel="noopener noreferrer">查看构建 ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <span class="eyebrow">GitHub Actions · ImageBuilder</span>
+      <h1>定制适合你的软路由固件</h1>
+      <p>搜索设备型号，自由切换 ImmortalWrt 与官方 OpenWrt，按需勾选软件包一键触发构建。</p>
+    </section>
+
+    <nav class="steps" aria-label="定制步骤">
+      <span id="step-device" class="step active" aria-current="step"><span class="step-num">1</span>选择型号</span>
+      <span class="step-arrow" aria-hidden="true"></span>
+      <span id="step-packages" class="step"><span class="step-num">2</span>定制固件</span>
+    </nav>
+
+    <div id="load-error" role="alert"></div>
+
+    <section id="device-stage" class="panel device-panel" aria-labelledby="device-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="device-heading">搜索软路由型号</h2>
+          <p class="panel-desc">支持按设备型号、品牌名或平台快速检索</p>
+        </div>
+        <p id="device-count" class="hint count-pill" role="status"></p>
+      </div>
+
+      <label class="sr-only" for="device-search">输入设备名称或型号</label>
+      <input type="search" id="device-search" class="search-hero" placeholder="输入型号或品牌，例如：x86、R3S、GL-MT6000、树莓派、N1…" autocomplete="off" aria-controls="device-results">
+
+      <div id="family-filters" class="chip-bar" role="group" aria-label="按平台筛选"></div>
+
+      <div id="device-results" aria-label="匹配的设备"></div>
+      <p id="device-empty" hidden class="empty-state">没有找到匹配的型号，请尝试品牌名、型号简称或切换上方平台分类。</p>
+
+      <div class="device-actions">
+        <p id="chosen-device" role="status">请选择一个型号</p>
+        <button type="button" id="next" class="primary" disabled>下一步 →</button>
+      </div>
+    </section>
+
+    <section id="build-stage" hidden aria-label="定制固件">
+      <div class="target-bar">
+        <div class="target-meta">
+          <strong id="device-title"></strong>
+          <span id="device-platform" class="platform-pill"></span>
+        </div>
+        <button id="change-device" type="button" class="outline-button">← 重新选择型号</button>
+      </div>
+
+      <div class="layout">
+        <section class="panel packages-panel">
+          <div class="section-title">
+            <h2>选择软件包</h2>
+            <span id="count" class="badge"></span>
+          </div>
+
+          <div class="toolbar">
+            <input type="search" id="search" placeholder="搜索软件包名称或用途…" aria-label="搜索插件">
+            <select id="category" aria-label="插件分类">
+              <option value="">全部分类</option>
+            </select>
+          </div>
+
+          <div class="tools">
+            <label class="inline toggle-pill"><input type="checkbox" id="only-selected">只看已选</label>
+            <div class="tool-actions">
+              <button type="button" id="reset" class="text-button">恢复默认</button>
+              <button type="button" id="clear" class="text-button danger-text">清空选择</button>
+            </div>
+          </div>
+
+          <p id="conflict" role="alert" class="warning" hidden></p>
+          <div id="packages"></div>
+          <p id="empty" hidden class="empty-state">没有符合条件的软件包，请调整关键词或分类筛选。</p>
+        </section>
+
+        <aside class="sidebar">
+          <section class="panel config-panel">
+            <h2>构建配置</h2>
+            <label>版本系列<select id="version"></select></label>
+            <label id="workflow-label">发行版 / 构建方式<select id="workflow"></select></label>
+            <p class="note-box" id="workflow-note"></p>
+            <details class="collapsible">
+              <summary>高级参数</summary>
+              <div id="parameters"></div>
+            </details>
+          </section>
+
+          <section class="panel summary">
+            <h2>开始构建</h2>
+            <p id="target-summary" class="target-summary"></p>
+            <p id="selection-summary" class="hint"></p>
+            <details class="collapsible">
+              <summary>已选软件包</summary>
+              <div id="selected-list"></div>
+            </details>
+            <form id="build-form">
+              <button id="submit" class="primary" type="submit">开始构建 ↗</button>
+            </form>
+            <p id="status" role="status" aria-live="polite"></p>
+            <a id="actions-link" class="actions-button" hidden target="_blank" rel="noopener noreferrer">前往 Actions 查看构建 ↗</a>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>ImmortalWrt · OpenWrt ImageBuilder</span>
+      <span>Cloudflare Workers · GitHub Actions</span>
+    </div>
+  </footer>
+</body>
+</html>
