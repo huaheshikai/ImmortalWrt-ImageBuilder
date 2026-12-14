@@ -1,0 +1,177 @@
+# 构建官方 OpenWrt 24.10.x x86-64 固件安装器 (ISO)
+
+name: Build OpenWrt 24.10.x ISO x86-64
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_selection:
+        description: "插件标识 JSON 数组；留空沿用默认，[] 清空可选插件"
+        required: false
+        type: string
+      luci_version:
+        description: "选择 OpenWrt 版本"
+        required: false
+        default: "24.10.6"
+        type: choice
+        options:
+          - 24.10.0
+          - 24.10.1
+          - 24.10.2
+          - 24.10.3
+          - 24.10.4
+          - 24.10.5
+          - 24.10.6
+      profile:
+        description: "选择软件包空间大小"
+        required: true
+        type: choice
+        default: "1G"
+        options:
+          - "1G"
+          - "2G"
+          - "3G"
+          - "4G"
+      enable_store:
+        description: "集成 store 商店"
+        required: false
+        type: boolean
+        default: true
+      include_docker:
+        description: "是否编译 Docker 插件"
+        required: true
+        default: "yes"
+        type: choice
+        options:
+          - "yes"
+          - "no"
+      enable_pppoe:
+        description: "是否配置PPPoE拨号信息?"
+        required: true
+        default: "no"
+        type: choice
+        options:
+          - "yes"
+          - "no"
+      pppoe_account:
+        description: "宽带账号 (若启用PPPoE)"
+        required: false
+      pppoe_password:
+        description: "宽带密码 (若启用PPPoE)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build_openwrt:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Mask PPPoE credentials
+        run: python3 scripts/mask-credentials.py
+
+      - name: Apply package selection
+        env:
+          PACKAGE_SELECTION: ${{ inputs.package_selection }}
+        run: python3 scripts/apply-selection.py --version 24.10
+
+      - name: Set executable permissions
+        run: chmod +x ${{ github.workspace }}/openwrt/build.sh ${{ github.workspace }}/openwrt/pull-image.sh ${{ github.workspace }}/openwrt/98-openwrt-zh.sh
+
+      - name: Validate PPPoE Inputs
+        run: |
+          if [[ "${{ github.event.inputs.enable_pppoe }}" == "yes" ]]; then
+            if [[ -z "${{ github.event.inputs.pppoe_account }}" || -z "${{ github.event.inputs.pppoe_password }}" ]]; then
+              echo "Error: PPPoE account and password must be provided when PPPoE is enabled!"
+              exit 1
+            fi
+          fi
+
+      - name: Enable Store integration
+        run: |
+          if [ "${{ github.event.inputs.enable_store }}" == "true" ]; then
+            echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-store"' >> shell/custom-packages.sh
+            echo "✅ 已追加 luci-app-store"
+          else
+            echo "❎ 未启用 luci-app-store"
+          fi
+
+      - name: Pull official OpenWrt ImageBuilder
+        run: bash openwrt/pull-image.sh "x86-64" "${{ github.event.inputs.luci_version }}"
+
+      - name: Build OpenWrt x86-64 24.10.x
+        run: |
+          profile="${{ github.event.inputs.profile }}"
+          case "$profile" in
+            1G) ROOTFS_SIZE=1024 ;;
+            2G) ROOTFS_SIZE=2048 ;;
+            3G) ROOTFS_SIZE=3072 ;;
+            4G) ROOTFS_SIZE=4096 ;;
+          esac
+          echo "ROOTFS_SIZE=$ROOTFS_SIZE" >> $GITHUB_ENV
+          mkdir -p "${{ github.workspace }}/bin"
+          docker run --rm -i \
+            --user root \
+            -v "${{ github.workspace }}/bin:/builder/bin" \
+            -v "${{ github.workspace }}/files:/builder/files" \
+            -v "${{ github.workspace }}/shell:/builder/shell" \
+            -v "${{ github.workspace }}/openwrt:/builder/openwrt" \
+            -e OPENWRT_SERIES=24.10 \
+            -e OPENWRT_VERSION="${{ github.event.inputs.luci_version }}" \
+            -e TARGET_TYPE=x86-64 \
+            -e TARGET_ARCH=x86 \
+            -e PROFILE=generic \
+            -e ROOTFS_PARTSIZE="$ROOTFS_SIZE" \
+            -e INCLUDE_DOCKER="${{ github.event.inputs.include_docker }}" \
+            -e ENABLE_PPPOE="${{ inputs.enable_pppoe }}" \
+            -e PPPOE_ACCOUNT="${{ inputs.pppoe_account }}" \
+            -e PPPOE_PASSWORD="${{ inputs.pppoe_password }}" \
+            "${{ env.OPENWRT_IMAGE }}" /bin/bash /builder/openwrt/build.sh
+
+      - name: Copy firmware to workspace root
+        run: cp ${{ github.workspace }}/bin/targets/x86/64/*squashfs-combined-efi.img.gz ${{ github.workspace }}
+
+      - name: Upload firmware artifact (for ISO generation)
+        uses: actions/upload-artifact@v6
+        with:
+          name: openwrt-firmware-img
+          path: |
+            *.img.gz
+
+  build_installer_iso:
+    runs-on: ubuntu-22.04
+    needs: build_openwrt
+
+    steps:
+      - name: Download firmware artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: openwrt-firmware-img
+
+      - name: Clone img-installer
+        run: git clone https://github.com/wukongdaily/img-installer.git
+
+      - name: Set executable permissions for scripts
+        run: |
+          chmod +x "${{ github.workspace }}/img-installer/custom.sh"
+          chmod +x "${{ github.workspace }}/img-installer/supportFiles/custom/build.sh"
+
+      - name: Build OpenWrt ISO installer
+        run: |
+          firmware_file=$(ls *squashfs-combined-efi.img.gz)
+          cd img-installer
+          bash autobuild/autobuild.sh "../$firmware_file"
+
+      - name: Upload OpenWrt ISO to Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: "OpenWrt-Installer-x86_64-ISO"
+          name: "OpenWrt-Installer-x86_64-ISO"
+          body_path: "${{ github.workspace }}/img-installer/autobuild/info.md"
+          files: |
+            img-installer/output/custom-installer-x86_64.iso
+          token: "${{ secrets.GITHUB_TOKEN }}"

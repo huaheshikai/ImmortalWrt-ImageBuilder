@@ -1,0 +1,135 @@
+name: Build OpenWrt 25.12.x sunxi-cortexa53
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_selection:
+        description: "插件标识 JSON 数组；留空沿用默认，[] 清空可选插件"
+        required: false
+        type: string
+      profile:
+        type: choice
+        description: "请选择开发板型号"
+        required: true
+        options:
+          - xunlong_orangepi-zero3
+          - friendlyarm_nanopi-r1s-h5
+          - xunlong_orangepi-zero2
+          - xunlong_orangepi-zero-plus
+          - friendlyarm_nanopi-neo2
+          - xunlong_orangepi-pc2
+          - friendlyarm_nanopi-neo-plus2
+          - libretech_all-h3-cc-h5
+          - pine64_pine64-plus
+          - pine64_sopine-baseboard
+        default: xunlong_orangepi-zero3
+      luci_version:
+        description: "选择 OpenWrt 版本"
+        required: false
+        default: "25.12.2"
+        type: choice
+        options:
+          - 25.12.0
+          - 25.12.1
+          - 25.12.2
+      enable_store:
+        description: "集成 store 商店"
+        required: false
+        type: boolean
+        default: false
+      include_docker:
+        description: "是否编译 Docker 插件"
+        required: true
+        default: "no"
+        type: choice
+        options:
+          - "yes"
+          - "no"
+      rootfs_partsize:
+        description: "选择软件包空间大小"
+        required: true
+        type: choice
+        default: "1G"
+        options:
+          - "1G"
+          - "2G"
+          - "3G"
+          - "4G"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Apply package selection
+        env:
+          PACKAGE_SELECTION: ${{ inputs.package_selection }}
+        run: python3 scripts/apply-selection.py --version 25.12
+
+      - name: Set executable permissions
+        run: chmod +x ${{ github.workspace }}/openwrt/build.sh ${{ github.workspace }}/openwrt/pull-image.sh ${{ github.workspace }}/openwrt/98-openwrt-zh.sh
+
+      - name: Enable Store integration
+        run: |
+          if [ "${{ github.event.inputs.enable_store }}" == "true" ]; then
+            echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-store"' >> shell/apk-custom-packages.sh
+            echo "✅ 已追加 luci-app-store"
+          else
+            echo "❎ 未启用 luci-app-store"
+          fi
+
+      - name: Pull official OpenWrt ImageBuilder
+        run: bash openwrt/pull-image.sh "sunxi-cortexa53" "${{ github.event.inputs.luci_version }}"
+
+      - name: Build sunxi-cortexa53 OpenWrt 25.12.x
+        run: |
+          rootfs_partsize="${{ github.event.inputs.rootfs_partsize }}"
+          case "$rootfs_partsize" in
+            1G) ROOTFS_SIZE=1024 ;;
+            2G) ROOTFS_SIZE=2048 ;;
+            3G) ROOTFS_SIZE=3072 ;;
+            4G) ROOTFS_SIZE=4096 ;;
+          esac
+          echo "ROOTFS_SIZE=$ROOTFS_SIZE" >> $GITHUB_ENV
+          mkdir -p "${{ github.workspace }}/bin"
+          docker run --rm -i \
+            --user root \
+            -v "${{ github.workspace }}/bin:/builder/bin" \
+            -v "${{ github.workspace }}/files/etc/uci-defaults:/builder/files/etc/uci-defaults" \
+            -v "${{ github.workspace }}/shell:/builder/shell" \
+            -v "${{ github.workspace }}/openwrt:/builder/openwrt" \
+            -e OPENWRT_SERIES=25.12 \
+            -e OPENWRT_VERSION="${{ github.event.inputs.luci_version }}" \
+            -e TARGET_TYPE=sunxi \
+            -e TARGET_ARCH=arm64 \
+            -e PROFILE="${{ github.event.inputs.profile }}" \
+            -e ROOTFS_PARTSIZE="$ROOTFS_SIZE" \
+            -e INCLUDE_DOCKER="${{ github.event.inputs.include_docker }}" \
+            "${{ env.OPENWRT_IMAGE }}" /bin/bash /builder/openwrt/build.sh
+
+      - name: Create info
+        run: |
+          cp ${{ github.workspace }}/openwrt/info.md ${{ github.workspace }}/router-info.md
+          echo -e "\n- ✳️ **开发板**: ${{ github.event.inputs.profile }}" >> ${{ github.workspace }}/router-info.md
+          echo -e "- 🔖 **版本**: OpenWrt ${{ github.event.inputs.luci_version }}" >> ${{ github.workspace }}/router-info.md
+          if [ "${{ github.event.inputs.include_docker }}" == "yes" ]; then
+            echo -e "\n#### 默认带 Docker" >> ${{ github.workspace }}/router-info.md
+          fi
+
+      - name: Upload OpenWrt as release assets
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: OpenWrt-sunxi-cortexa53
+          name: OpenWrt-sunxi-cortexa53
+          body_path: ${{ github.workspace }}/router-info.md
+          files: |
+            ${{ github.workspace }}/bin/targets/sunxi/cortexa53/*squashfs-sdcard.img.gz
+          token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

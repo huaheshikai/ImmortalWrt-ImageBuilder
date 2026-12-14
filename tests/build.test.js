@@ -6,7 +6,8 @@ const workflow = catalog.workflows.find(w => w.id === 'build-x86-64-25.12.x.yml'
 const body = () => ({ workflow: workflow.id, inputs: {}, selection: [] });
 const context = (payload = body(), changes = {}) => ({ request: new Request('https://builder.example/api/build', { method: 'POST', headers: { Origin: 'https://builder.example', 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), env: { GITHUB_TOKEN: 'private-token', ...changes } });
 test('all workflows preserve defaults and allow empty selection', () => {
-  assert.equal(catalog.workflows.length, 15);
+  assert.equal(catalog.workflows.length, 32);
+  assert.equal(catalog.workflows.filter(w => w.distro === 'openwrt').length, 17);
   for (const w of catalog.workflows) { const result = validateBuild({ workflow: w.id, inputs: {}, selection: [] }); assert.equal(result.inputs.package_selection, '[]'); }
 });
 test('rejects unknown inputs, identifiers, shell injection and missing PPPoE', () => {

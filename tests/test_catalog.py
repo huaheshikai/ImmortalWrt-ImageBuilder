@@ -46,6 +46,15 @@ class CatalogTests(unittest.TestCase):
                     self.assertIn(device['model'], field['options'])
         x86 = next(d for d in data['devices'] if d['family'] == 'x86-64')
         self.assertIsNone(x86['inputName'])
+        openwrt_workflows = [w for w in data['workflows'] if w.get('distro') == 'openwrt']
+        self.assertEqual(len(openwrt_workflows), 17)
+        self.assertEqual({w['version'] for w in openwrt_workflows}, {'24.10', '25.12'})
+        self.assertIn('build-openwrt-x86-64-24.10.x.yml', x86['workflows'])
+        self.assertIn('build-openwrt-x86-64-25.12.x.yml', x86['workflows'])
+        self.assertEqual(
+            {w['family'] for w in openwrt_workflows},
+            {'x86-64', 'x86-64 ISO', '无线路由器', 'Rockchip', '全志 Sunxi', '树莓派', 'QEMU ARM64', 'N1', '电视盒子 Ophub', '开发板 Flippy'},
+        )
 
     def test_apply_in_isolated_copy(self):
         import shutil

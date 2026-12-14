@@ -76,7 +76,10 @@ with sync_playwright() as p:
     page.locator('#device-search').fill('树莓派')
     page.locator('#device-results button').filter(has_text='rpi-4').click()
     page.locator('#next').click()
-    assert page.locator('#version').input_value() == '24.10'
+    assert page.locator('#version').input_value() == '25.12'
+    assert page.locator('#workflow').input_value() == 'build-openwrt-RaspBerryPi-25.12.x.yml'
+    page.locator('#version').select_option('24.10')
+    assert page.locator('#workflow').input_value() == 'build-openwrt-RaspBerryPi-24.10.x.yml'
     page.locator('#change-device').click()
     page.locator('#device-search').fill('x86')
     page.locator('#device-results button').filter(has=page.get_by_text('x86-64', exact=True)).first.click()

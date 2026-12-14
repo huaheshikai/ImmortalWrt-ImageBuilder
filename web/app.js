@@ -42,7 +42,7 @@ function render() {
     card.append(check, make('strong', p.displayName || p.name)); return card;
   }));
   $('empty').hidden = !!list.length; $('count').textContent = `已选 ${selected.size}`;
-  $('target-summary').textContent = `${device.name} · ${workflow.version}`;
+  $('target-summary').textContent = `${device.name} · ${workflow.distro === 'openwrt' ? 'OpenWrt' : 'ImmortalWrt'} ${workflow.version}`;
   const chosen = items().filter(p => selected.has(p.id));
   $('selection-summary').textContent = `已选择 ${chosen.length} 组软件包`;
   $('selected-list').replaceChildren(...chosen.map(p => make('strong', p.displayName || p.name)));
@@ -66,12 +66,17 @@ function loadWorkflow() {
     if (field.name === device.inputName) { el.value = device.model; continue; }
     el.addEventListener('change', render); label.append(el); $('parameters').append(label);
   }
-  $('workflow-note').textContent = workflow.family === '无线路由器' ? '部分机型由现有构建流程使用快照版或 23.05.4 构建。' : '';
+  const notes = [];
+  if (workflow.distro === 'openwrt') notes.push('官方 OpenWrt 镜像，自动适配官方基础包并预置中文 LuCI。');
+  if (workflow.family === '无线路由器') notes.push('部分机型由现有构建流程使用快照版或 23.05 分支构建。');
+  $('workflow-note').textContent = notes.join(' ');
   $('status').textContent = ''; $('actions-link').hidden = true; render();
 }
 function loadWorkflows() {
   const choices = catalog.workflows.filter(w => device.workflows.includes(w.id) && w.version === $('version').value);
-  options($('workflow'), choices.map(w => [w.id, w.name])); $('workflow-label').hidden = choices.length === 1;
+  options($('workflow'), choices.map(w => [w.id, `${w.distro === 'openwrt' ? 'OpenWrt' : 'ImmortalWrt'} · ${w.name}`])); $('workflow-label').hidden = choices.length === 1;
+  const preferred = workflow && choices.find(w => w.distro === workflow.distro);
+  if (preferred) $('workflow').value = preferred.id;
   loadWorkflow();
 }
 function startCustomization() {

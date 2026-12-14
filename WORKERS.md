@@ -65,7 +65,7 @@ npm run deploy
 ## 软件包与接口行为
 
 - 先搜索设备型号，再进入定制步骤；设备目录来自现有工作流的机型选项，自动关联平台、版本和型号参数。软件包列表只显示加粗黑色名称，保留搜索、分类、恢复默认和冲突检查。
-- 从 `shell/custom-packages.sh`（24.10）和 `shell/apk-custom-packages.sh`（25.12）生成插件目录，覆盖 15 条现有构建工作流。修改脚本或工作流后需重新构建部署。`worker/catalog.json` 和 `dist/` 为生成文件。
+- 从 `shell/custom-packages.sh`（24.10）和 `shell/apk-custom-packages.sh`（25.12）生成插件目录，覆盖 32 条构建工作流（15 条 ImmortalWrt + 17 条官方 OpenWrt）。修改脚本或工作流后需重新构建部署。`worker/catalog.json` 和 `dist/` 为生成文件。
 - 每条脚本包组合对应一组插件；依赖、重复包和 `-包名` 排除项一起处理。未传 `package_selection` 保留默认，`[]` 清空可选插件。基础包、Docker、商店和设备专用包仍由原脚本管理。
 - Run 与 Quickfile、Clashoo 与 Nikki 禁止同时选择；跳过 ImageBuilder 时须清空插件。首页插件可能依赖商店，取消商店开关不能排除其依赖。
 - 无线路由器部分机型仍使用原工作流中的旧版或快照构建，插件可用性以 ImageBuilder 结果为准。

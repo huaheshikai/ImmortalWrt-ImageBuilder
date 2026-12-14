@@ -1,0 +1,164 @@
+name: Build OpenWrt 24.10.x Dev Board Firmware(Flippy)
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_selection:
+        description: "插件标识 JSON 数组；留空沿用默认，[] 清空可选插件"
+        required: false
+        type: string
+      luci_version:
+        description: "选择 OpenWrt 版本"
+        required: false
+        default: "24.10.6"
+        type: choice
+        options:
+          - 24.10.0
+          - 24.10.1
+          - 24.10.2
+          - 24.10.3
+          - 24.10.4
+          - 24.10.5
+          - 24.10.6
+      openwrt_kernel:
+        description: "选择构建的内核"
+        required: false
+        default: "6.1.y"
+        type: choice
+        options:
+          - 5.4.y
+          - 5.10.y
+          - 5.15.y
+          - 6.1.y
+          - 6.6.y
+          - 6.12.y
+      openwrt_soc:
+        description: "选择开发板型号"
+        required: false
+        default: "e20c"
+        type: choice
+        options:
+          - e20c
+          - e24c
+          - e25
+          - e52c
+          - e54c
+          - rock5b
+          - rock5c
+          - r66s
+          - r68s
+          - ht2
+          - h28k
+          - h66k
+          - h68k
+          - h69k
+          - h69k-max
+          - h88k
+          - h88k-v3
+          - jp-tvbox
+          - l1pro
+          - s905
+          - s905x2
+          - s905x3
+          - s912
+          - s922x
+          - s922x-n2
+      include_docker:
+        description: "是否编译 Docker 插件"
+        required: true
+        default: "no"
+        type: choice
+        options:
+          - "yes"
+          - "no"
+      rootfs_partsize:
+        description: "软件包大小1G固定"
+        required: true
+        default: "1024"
+        type: choice
+        options:
+          - "1024"
+      builder_name:
+        description: "设置打包作者的名称"
+        required: true
+        default: "wukongdaily"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Apply package selection
+        env:
+          PACKAGE_SELECTION: ${{ inputs.package_selection }}
+        run: python3 scripts/apply-selection.py --version 24.10
+
+      - name: Set executable permissions
+        run: chmod +x ${{ github.workspace }}/openwrt/build.sh ${{ github.workspace }}/openwrt/pull-image.sh ${{ github.workspace }}/openwrt/98-openwrt-zh.sh
+
+      - name: Pull official OpenWrt ImageBuilder
+        run: bash openwrt/pull-image.sh "armsr-armv8" "${{ github.event.inputs.luci_version }}"
+
+      - name: Build OpenWrt Rootfs for Flippy Dev Boards
+        run: |
+          mkdir -p "${{ github.workspace }}/bin"
+          docker run --rm -i \
+            --user root \
+            -v "${{ github.workspace }}/bin:/builder/bin" \
+            -v "${{ github.workspace }}/files/etc/uci-defaults:/builder/files/etc/uci-defaults" \
+            -v "${{ github.workspace }}/shell:/builder/shell" \
+            -v "${{ github.workspace }}/openwrt:/builder/openwrt" \
+            -e OPENWRT_SERIES=24.10 \
+            -e OPENWRT_VERSION="${{ github.event.inputs.luci_version }}" \
+            -e TARGET_TYPE=n1 \
+            -e TARGET_ARCH=arm64 \
+            -e PROFILE=generic \
+            -e ROOTFS_PARTSIZE="${{ github.event.inputs.rootfs_partsize }}" \
+            -e INCLUDE_DOCKER="${{ github.event.inputs.include_docker }}" \
+            "${{ env.OPENWRT_IMAGE }}" /bin/bash /builder/openwrt/build.sh
+
+      - name: Find rootfs.tar.gz
+        id: find_rootfs
+        run: |
+          ROOTFS_FILE=$(find bin/targets/armsr/armv8/ -type f -name "*rootfs.tar.gz" | head -n1)
+          echo "✅ Found: $ROOTFS_FILE"
+          if [ ! -f "$ROOTFS_FILE" ]; then
+            echo "❌ 找不到 rootfs.tar.gz 文件"
+            exit 1
+          fi
+          echo "file=$ROOTFS_FILE" >> $GITHUB_OUTPUT
+
+      - name: Package armsr-armv8 as OpenWrt for Dev Board
+        uses: wukongdaily/flippy-openwrt-actions@kernel-6.1
+        env:
+          OPENWRT_ARMVIRT: ${{ steps.find_rootfs.outputs.file }}
+          PACKAGE_SOC: ${{ inputs.openwrt_soc }}
+          KERNEL_VERSION_NAME: ${{ inputs.openwrt_kernel }}
+          KERNEL_AUTO_LATEST: true
+          KERNEL_REPO_URL: "ophub/kernel"
+          WHOAMI: ${{ inputs.builder_name }}
+
+      - name: Rename .img.gz file
+        run: |
+          FILE=$(ls ${{ env.PACKAGED_OUTPUTPATH }}/*.img.gz | head -n1)
+          FILENAME=$(basename "$FILE")
+          KERNEL_VERSION=$(echo "$FILENAME" | grep -oP 'k\d+\.\d+\.\d+')
+          MODEL=${{ inputs.openwrt_soc }}
+          LUCI_VERSION="${{ github.event.inputs.luci_version }}"
+          mv "$FILE" "${{ env.PACKAGED_OUTPUTPATH }}/openwrt-${LUCI_VERSION}-${MODEL}-btrfs-${KERNEL_VERSION}.img.gz"
+
+      - name: Upload firmware to GitHub Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: OpenWrt-flippy
+          name: OpenWrt for Dev Boards (Flippy)
+          body_path: ${{ github.workspace }}/openwrt/info.md
+          files: |
+            ${{ env.PACKAGED_OUTPUTPATH }}/*.img.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
