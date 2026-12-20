@@ -838,6 +838,124 @@ button:disabled {
   background: #dbeafe;
 }
 
+.full-width {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* Live Build Tracker & Direct Downloads */
+.tracker {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.tracker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tracker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid #bfdbfe;
+}
+
+.tracker-badge.is-success {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border-color: var(--ok-line);
+}
+
+.tracker-badge.is-error {
+  background: var(--err-bg);
+  color: var(--err-text);
+  border-color: var(--err-line);
+}
+
+.tracker-badge.is-running {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+#tracker-message {
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+
+.download-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.download-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.download-item:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.download-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.download-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.download-meta {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.download-cta {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.release-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--line);

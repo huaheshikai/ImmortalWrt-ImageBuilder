@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import catalog from '../worker/catalog.json' with { type: 'json' };
-import { validateBuild, handleBuild } from '../worker/build.js';
+import { validateBuild, handleBuild, handleStatus, resolveReleaseTag } from '../worker/build.js';
 const workflow = catalog.workflows.find(w => w.id === 'build-x86-64-25.12.x.yml');
 const body = () => ({ workflow: workflow.id, inputs: {}, selection: [] });
 const context = (payload = body(), changes = {}) => ({ request: new Request('https://builder.example/api/build', { method: 'POST', headers: { Origin: 'https://builder.example', 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), env: { GITHUB_TOKEN: 'private-token', ...changes } });
@@ -41,5 +41,29 @@ test('GitHub rejection and connection failure give actionable messages', async (
   try {
     globalThis.fetch = async () => new Response(null, { status: 403 }); assert.equal((await handleBuild(context())).status, 502);
     globalThis.fetch = async () => { throw new Error('private-token'); }; const response = await handleBuild(context()); assert.equal(response.status, 502); assert.ok(!(await response.text()).includes('private-token'));
+  } finally { globalThis.fetch = saved; }
+});
+test('status endpoint returns direct release download links after build succeeds', async () => {
+  const ow = catalog.workflows.find(w => w.id === 'build-openwrt-wireless-router-25.12.x.yml');
+  assert.equal(resolveReleaseTag(ow, { profile: 'glinet_gl-mt6000' }), 'OpenWrt-glinet_gl-mt6000');
+  const saved = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (url.includes('/actions/runs/12345')) {
+      return Response.json({ id: 12345, run_number: 88, status: 'completed', conclusion: 'success', html_url: 'https://github.com/huaheshikai/ImmortalWrt-ImageBuilder/actions/runs/12345', created_at: '2026-12-20T12:00:00Z', updated_at: '2026-12-20T12:05:00Z' });
+    }
+    if (url.includes('/releases/tags/OpenWrt-x86-64')) {
+      return Response.json({ html_url: 'https://github.com/huaheshikai/ImmortalWrt-ImageBuilder/releases/tag/OpenWrt-x86-64', assets: [{ name: 'openwrt-25.12.6-x86-64-generic-squashfs-combined-efi.img.gz', size: 104857600, updated_at: '2026-12-20T12:04:50Z', browser_download_url: 'https://github.com/huaheshikai/ImmortalWrt-ImageBuilder/releases/download/OpenWrt-x86-64/openwrt-25.12.6-x86-64-generic-squashfs-combined-efi.img.gz' }] });
+    }
+    throw new Error(`unexpected url: ${url}`);
+  };
+  try {
+    const req = new Request('https://builder.example/api/status?workflow=build-openwrt-x86-64-25.12.x.yml&runId=12345&tag=OpenWrt-x86-64', { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+    const res = await handleStatus({ request: req, env: { GITHUB_TOKEN: 'private-token' } });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, 'completed');
+    assert.equal(data.conclusion, 'success');
+    assert.equal(data.assets.length, 1);
+    assert.match(data.assets[0].downloadUrl, /openwrt-25\.12\.6/);
   } finally { globalThis.fetch = saved; }
 });

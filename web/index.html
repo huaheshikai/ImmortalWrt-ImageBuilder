@@ -118,8 +118,18 @@
             <form id="build-form">
               <button id="submit" class="primary" type="submit">开始构建 ↗</button>
             </form>
+            <button type="button" id="fetch-latest" class="outline-button full-width">查看最近构建下载</button>
             <p id="status" role="status" aria-live="polite"></p>
             <a id="actions-link" class="actions-button" hidden target="_blank" rel="noopener noreferrer">前往 Actions 查看构建 ↗</a>
+            <div id="build-tracker" class="tracker" hidden>
+              <div class="tracker-head">
+                <span id="tracker-badge" class="tracker-badge">等待中</span>
+                <button type="button" id="refresh-status" class="text-button">刷新状态</button>
+              </div>
+              <p id="tracker-message" class="hint"></p>
+              <div id="download-list" class="download-list"></div>
+              <a id="release-link" class="release-link" hidden target="_blank" rel="noopener noreferrer">查看 Release 全部文件 ↗</a>
+            </div>
           </section>
         </aside>
       </div>

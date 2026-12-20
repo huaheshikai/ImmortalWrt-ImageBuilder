@@ -2,6 +2,18 @@ import catalog from './catalog.json' with { type: 'json' };
 
 const repo = 'huaheshikai/ImmortalWrt-ImageBuilder';
 const reply = (status, message, extra = {}) => Response.json({ message, ...extra }, { status, headers: { 'Cache-Control': 'no-store' } });
+const githubHeaders = token => ({
+  Authorization: `Bearer ${token}`,
+  Accept: 'application/vnd.github+json',
+  'X-GitHub-Api-Version': '2022-11-28',
+  'User-Agent': 'ImmortalWrt-Workers',
+  'Content-Type': 'application/json',
+});
+
+export function resolveReleaseTag(workflow, inputs = {}) {
+  if (!workflow?.releaseTag) return '';
+  return workflow.releaseTag.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key) => inputs[key] ?? '');
+}
 
 export function validateBuild(body) {
   const workflow = catalog.workflows.find(w => w.id === body.workflow);
@@ -58,16 +70,157 @@ export async function handleBuild({ request, env }) {
   } catch { return reply(400, '请求内容格式错误。'); }
   let build;
   try { build = validateBuild(body); } catch (error) { return reply(400, error.message); }
-  const headers = { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'ImmortalWrt-Workers', 'Content-Type': 'application/json' };
+  const headers = githubHeaders(env.GITHUB_TOKEN);
   try {
     const metadata = await fetch(`https://api.github.com/repos/${repo}`, { headers, signal: AbortSignal.timeout(15000) });
     if (!metadata.ok) return reply(502, '无法读取目标仓库，请检查 GitHub Token 的仓库权限。');
     const { default_branch: ref } = await metadata.json();
     if (typeof ref !== 'string' || !ref) return reply(502, '无法读取仓库默认分支。');
+    const dispatchedAt = new Date().toISOString();
     const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(build.workflow.id)}/dispatches`, {
       method: 'POST', headers, body: JSON.stringify({ ref, inputs: build.inputs }), signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) return reply(502, response.status === 422 ? '工作流参数不匹配，请确认默认分支已更新到网页对应的版本。' : 'GitHub 拒绝了构建请求，请检查 Token 的 Actions 写入权限。');
-    return reply(202, '构建请求已提交，请在 Actions 查看排队状态和构建结果。', { actionsUrl: `https://github.com/${repo}/actions/workflows/${build.workflow.id}` });
+    const releaseTag = resolveReleaseTag(build.workflow, build.inputs);
+    return reply(202, '构建请求已提交，正在自动跟踪进度并在完成后展示固件下载链接。', {
+      actionsUrl: `https://github.com/${repo}/actions/workflows/${build.workflow.id}`,
+      workflow: build.workflow.id,
+      dispatchedAt,
+      releaseTag,
+    });
   } catch { return reply(502, 'GitHub 请求未完成；请先检查 Actions，确认是否已启动构建，再重试。'); }
+}
+
+function mapAssets(release, minUpdatedMs = 0) {
+  const all = (release?.assets || [])
+    .filter(a => typeof a?.browser_download_url === 'string' && a.browser_download_url.startsWith('https://'))
+    .map(a => ({ name: String(a.name || ''), size: Number(a.size || 0), updatedAt: String(a.updated_at || ''), downloadUrl: a.browser_download_url }))
+    .sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+  const fresh = minUpdatedMs ? all.filter(a => Date.parse(a.updatedAt || 0) >= minUpdatedMs) : all;
+  return { assets: (fresh.length ? fresh : all).slice(0, 12), totalAssets: all.length, filteredFresh: Boolean(minUpdatedMs && fresh.length) };
+}
+
+async function fetchRelease(tag, headers) {
+  if (!tag) return null;
+  const response = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, {
+    headers, signal: AbortSignal.timeout(15000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('release_fetch_failed');
+  return response.json();
+}
+
+export async function handleStatus({ request, env }) {
+  if (!env.GITHUB_TOKEN) return reply(503, '当前 Worker 版本未读取到 GITHUB_TOKEN。请配置运行时机密后再查询构建状态。');
+  const url = new URL(request.url);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== url.origin) return reply(403, '请求来源不允许。');
+  const fetchSite = request.headers.get('Sec-Fetch-Site');
+  if (fetchSite && !['same-origin', 'none'].includes(fetchSite)) return reply(403, '请求来源不允许。');
+
+  const workflowId = url.searchParams.get('workflow') || '';
+  const workflow = catalog.workflows.find(w => w.id === workflowId);
+  if (!workflow) return reply(400, '未知工作流。');
+
+  const tag = url.searchParams.get('tag') || resolveReleaseTag(workflow);
+  if (tag && !/^[a-zA-Z0-9._-]{1,128}$/.test(tag)) return reply(400, 'Release 标签格式无效。');
+
+  const mode = url.searchParams.get('mode') === 'latest' ? 'latest' : 'track';
+  const runId = url.searchParams.get('runId') || '';
+  if (runId && !/^\d{1,20}$/.test(runId)) return reply(400, '无效的构建任务编号。');
+
+  const sinceRaw = url.searchParams.get('since') || '';
+  const sinceMs = sinceRaw ? Date.parse(sinceRaw) : 0;
+  if (sinceRaw && Number.isNaN(sinceMs)) return reply(400, '无效的时间参数。');
+
+  const headers = githubHeaders(env.GITHUB_TOKEN);
+  const actionsUrl = `https://github.com/${repo}/actions/workflows/${workflow.id}`;
+
+  try {
+    if (mode === 'latest') {
+      const [release, runsResp] = await Promise.all([
+        fetchRelease(tag, headers),
+        fetch(`https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflow.id)}/runs?event=workflow_dispatch&per_page=1`, {
+          headers, signal: AbortSignal.timeout(15000),
+        }),
+      ]);
+      const latestRun = runsResp.ok ? (await runsResp.json()).workflow_runs?.[0] : null;
+      const mapped = release ? mapAssets(release, 0) : { assets: [], totalAssets: 0 };
+      return reply(200, mapped.assets.length ? '已获取最新已发布固件，可直接点击下载。' : '该工作流暂未找到已发布的固件，请先提交构建。', {
+        status: latestRun?.status || (mapped.assets.length ? 'completed' : 'none'),
+        conclusion: latestRun?.conclusion || null,
+        runId: latestRun ? String(latestRun.id) : '',
+        runNumber: latestRun?.run_number || null,
+        runUrl: latestRun?.html_url || actionsUrl,
+        createdAt: latestRun?.created_at || '',
+        updatedAt: latestRun?.updated_at || '',
+        actionsUrl,
+        releaseTag: tag,
+        releaseUrl: release?.html_url || '',
+        assets: mapped.assets,
+        totalAssets: mapped.totalAssets,
+      });
+    }
+
+    let run = null;
+    if (runId) {
+      const response = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}`, {
+        headers, signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) return reply(502, '无法查询构建状态，请检查 GitHub Token 的 Actions 读取权限。');
+      run = await response.json();
+    } else {
+      const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflow.id)}/runs?event=workflow_dispatch&per_page=10`, {
+        headers, signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) return reply(502, '无法查询构建列表，请检查 GitHub Token 的 Actions 读取权限。');
+      const data = await response.json();
+      const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+      run = sinceMs ? runs.find(r => Date.parse(r.created_at || 0) >= sinceMs - 15000) || null : runs[0] || null;
+    }
+
+    if (!run) {
+      return reply(200, '已提交到 GitHub Actions，正在等待分配构建任务…', {
+        status: 'waiting', conclusion: null, runId: '', actionsUrl, releaseTag: tag, assets: [],
+      });
+    }
+
+    const base = {
+      status: run.status || 'queued',
+      conclusion: run.conclusion || null,
+      runId: String(run.id),
+      runNumber: run.run_number || null,
+      runUrl: run.html_url || actionsUrl,
+      createdAt: run.created_at || '',
+      updatedAt: run.updated_at || '',
+      actionsUrl,
+      releaseTag: tag,
+    };
+
+    if (run.status !== 'completed') {
+      const msg = run.status === 'queued'
+        ? `构建 #${run.run_number} 已排队，等待空闲 Runner…`
+        : `构建 #${run.run_number} 正在编译固件，完成后将自动显示下载链接…`;
+      return reply(200, msg, { ...base, assets: [] });
+    }
+
+    if (run.conclusion !== 'success') {
+      return reply(200, `构建 #${run.run_number} 未成功（${run.conclusion || 'failed'}），请查看 Actions 日志。`, { ...base, assets: [] });
+    }
+
+    const release = await fetchRelease(tag, headers);
+    const minUpdatedMs = Date.parse(run.created_at || 0) ? Date.parse(run.created_at) - 60000 : 0;
+    const mapped = release ? mapAssets(release, minUpdatedMs) : { assets: [], totalAssets: 0 };
+    const msg = mapped.assets.length
+      ? `构建 #${run.run_number} 已完成！可直接点击下方链接下载固件。`
+      : `构建 #${run.run_number} 已完成，暂未读取到 Release 文件，请点击链接查看。`;
+    return reply(200, msg, {
+      ...base,
+      releaseUrl: release?.html_url || '',
+      assets: mapped.assets,
+      totalAssets: mapped.totalAssets,
+    });
+  } catch {
+    return reply(502, '查询构建状态超时或失败，稍后将自动重试。');
+  }
 }

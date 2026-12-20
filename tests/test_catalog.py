@@ -49,6 +49,15 @@ class CatalogTests(unittest.TestCase):
         openwrt_workflows = [w for w in data['workflows'] if w.get('distro') == 'openwrt']
         self.assertEqual(len(openwrt_workflows), 17)
         self.assertEqual({w['version'] for w in openwrt_workflows}, {'24.10', '25.12'})
+        self.assertTrue(all(w.get('releaseTag') for w in data['workflows']))
+        for w in openwrt_workflows:
+            ver_field = next(f for f in w['inputs'] if f['name'] == 'luci_version')
+            if w['version'] == '25.12':
+                self.assertEqual(ver_field['default'], '25.12.6')
+                self.assertIn('25.12.6', ver_field['options'])
+            else:
+                self.assertEqual(ver_field['default'], '24.10.8')
+                self.assertIn('24.10.8', ver_field['options'])
         self.assertIn('build-openwrt-x86-64-24.10.x.yml', x86['workflows'])
         self.assertIn('build-openwrt-x86-64-25.12.x.yml', x86['workflows'])
         self.assertEqual(

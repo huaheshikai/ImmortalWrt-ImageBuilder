@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # 用法: bash openwrt/pull-image.sh <target-prefix> <version>
-# 示例: bash openwrt/pull-image.sh x86-64 25.12.2
+# 示例: bash openwrt/pull-image.sh x86-64 25.12.6
 # 拉取成功后向 $GITHUB_ENV 写入 OPENWRT_IMAGE=<resolved-image>
 
 TARGET_PREFIX="${1:?Missing target prefix}"

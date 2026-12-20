@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 const make = (tag, text, cls) => { const el = document.createElement(tag); if (text) el.textContent = text; if (cls) el.className = cls; return el; };
+const STORAGE_KEY = 'immortalwrt_active_build';
 let catalog, workflow, device, selected = new Set(), selectedFamily = '', busy = false;
+let activeJob = null, pollTimer = null, pollToken = 0;
 const fields = new Map();
 
 function options(el, values) {
@@ -13,11 +15,179 @@ function options(el, values) {
 
 const normalize = value => value.toLowerCase().replace(/[\s_\-.:]+/g, '');
 
+function formatSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let idx = 0, val = bytes;
+  while (val >= 1024 && idx < units.length - 1) { val /= 1024; idx += 1; }
+  return `${val >= 10 || idx === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[idx]}`;
+}
+
+function formatTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function resolveCurrentReleaseTag() {
+  if (!workflow?.releaseTag) return '';
+  const currentInputs = inputs();
+  return workflow.releaseTag.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key) => currentInputs[key] || '');
+}
+
 function setStatus(text, tone = '') {
   const el = $('status');
   el.textContent = text;
   el.classList.toggle('is-success', tone === 'success');
   el.classList.toggle('is-error', tone === 'error');
+}
+
+function stopPolling() {
+  pollToken += 1;
+  if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+}
+
+function saveJob(job) {
+  try {
+    if (job) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(job));
+    else sessionStorage.removeItem(STORAGE_KEY);
+  } catch { /* ignore storage errors */ }
+}
+
+function loadSavedJob() {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const job = JSON.parse(raw);
+    if (!job?.workflow || !job?.dispatchedAt) return null;
+    if (Date.now() - Date.parse(job.dispatchedAt) > 45 * 60 * 1000) { saveJob(null); return null; }
+    return job;
+  } catch { return null; }
+}
+
+function resetTracker() {
+  stopPolling();
+  activeJob = null;
+  $('build-tracker').hidden = true;
+  $('download-list').replaceChildren();
+  $('tracker-message').textContent = '';
+  $('release-link').hidden = true;
+}
+
+function renderTracker(data) {
+  $('build-tracker').hidden = false;
+  const badge = $('tracker-badge');
+  badge.classList.remove('is-success', 'is-error', 'is-running');
+  if (data.status === 'completed' && data.conclusion === 'success') {
+    badge.textContent = data.runNumber ? `构建 #${data.runNumber} 完成` : '固件就绪';
+    badge.classList.add('is-success');
+  } else if (data.status === 'completed') {
+    badge.textContent = `构建失败 (${data.conclusion || 'failed'})`;
+    badge.classList.add('is-error');
+  } else if (data.status === 'in_progress') {
+    badge.textContent = data.runNumber ? `编译中 #${data.runNumber}` : '编译中';
+    badge.classList.add('is-running');
+  } else if (data.status === 'queued') {
+    badge.textContent = data.runNumber ? `排队中 #${data.runNumber}` : '排队中';
+    badge.classList.add('is-running');
+  } else if (data.status === 'waiting') {
+    badge.textContent = '等待任务分配';
+    badge.classList.add('is-running');
+  } else {
+    badge.textContent = '最近发布';
+  }
+
+  $('tracker-message').textContent = data.message || '';
+  if (data.runUrl) {
+    $('actions-link').href = data.runUrl;
+    $('actions-link').hidden = false;
+  }
+
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  $('download-list').replaceChildren(...assets.map(asset => {
+    const link = make('a', '', 'download-item');
+    link.href = asset.downloadUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const info = make('div', '', 'download-info');
+    info.append(make('span', asset.name, 'download-name'));
+    const metaParts = [formatSize(asset.size), formatTime(asset.updatedAt)].filter(Boolean);
+    if (metaParts.length) info.append(make('span', metaParts.join(' · '), 'download-meta'));
+    link.append(info, make('span', '下载 ↓', 'download-cta'));
+    return link;
+  }));
+
+  if (data.releaseUrl) {
+    $('release-link').href = data.releaseUrl;
+    $('release-link').hidden = false;
+  } else {
+    $('release-link').hidden = true;
+  }
+}
+
+async function pollBuildStatus(token) {
+  if (!activeJob || token !== pollToken) return;
+  const params = new URLSearchParams({ workflow: activeJob.workflow });
+  if (activeJob.dispatchedAt) params.set('since', activeJob.dispatchedAt);
+  if (activeJob.releaseTag) params.set('tag', activeJob.releaseTag);
+  if (activeJob.runId) params.set('runId', activeJob.runId);
+  try {
+    const response = await fetch(`/api/status?${params.toString()}`, { signal: AbortSignal.timeout(20000) });
+    if (token !== pollToken) return;
+    const data = await response.json();
+    if (!response.ok) {
+      renderTracker({ status: 'waiting', message: data.message || '状态查询失败，稍后自动重试…', assets: [] });
+      pollTimer = setTimeout(() => pollBuildStatus(token), 15000);
+      return;
+    }
+    if (data.runId && activeJob) {
+      activeJob.runId = data.runId;
+      saveJob(activeJob);
+    }
+    renderTracker(data);
+    if (data.status === 'completed') {
+      saveJob(null);
+      setStatus(data.message || '构建已完成。', data.conclusion === 'success' ? 'success' : 'error');
+      return;
+    }
+    pollTimer = setTimeout(() => pollBuildStatus(token), 10000);
+  } catch {
+    if (token !== pollToken) return;
+    renderTracker({ status: 'waiting', message: '网络波动，稍后自动重新查询构建状态…', assets: [] });
+    pollTimer = setTimeout(() => pollBuildStatus(token), 15000);
+  }
+}
+
+function startTracking(job, initialDelay = 4000) {
+  stopPolling();
+  activeJob = job;
+  saveJob(job);
+  const token = pollToken;
+  renderTracker({ status: 'waiting', message: '已提交构建，正在自动轮询进度，完成后直接显示固件下载链接…', assets: [], runUrl: job.actionsUrl });
+  pollTimer = setTimeout(() => pollBuildStatus(token), initialDelay);
+}
+
+async function fetchLatestDownloads() {
+  if (!workflow || busy) return;
+  stopPolling();
+  activeJob = null;
+  const tag = resolveCurrentReleaseTag();
+  renderTracker({ status: 'waiting', message: '正在查询最近已发布的固件下载链接…', assets: [] });
+  const params = new URLSearchParams({ workflow: workflow.id, mode: 'latest' });
+  if (tag) params.set('tag', tag);
+  try {
+    const response = await fetch(`/api/status?${params.toString()}`, { signal: AbortSignal.timeout(20000) });
+    const data = await response.json();
+    if (!response.ok) {
+      renderTracker({ status: 'completed', conclusion: 'error', message: data.message || '查询失败。', assets: [] });
+      return;
+    }
+    renderTracker(data);
+  } catch {
+    renderTracker({ status: 'completed', conclusion: 'error', message: '查询超时，请稍后重试。', assets: [] });
+  }
 }
 
 function renderFamilyFilters() {
@@ -112,7 +282,7 @@ function render() {
   $('conflict').textContent = warning;
   $('conflict').hidden = !warning;
   $('submit').disabled = busy || !!warning;
-  for (const id of ['version', 'workflow', 'change-device', 'reset', 'clear']) $(id).disabled = busy;
+  for (const id of ['version', 'workflow', 'change-device', 'reset', 'clear', 'fetch-latest']) $(id).disabled = busy;
   for (const el of fields.values()) el.disabled = busy;
 }
 
@@ -156,6 +326,12 @@ function loadWorkflow() {
   $('workflow-note').textContent = notes.join(' ');
   setStatus('');
   $('actions-link').hidden = true;
+  resetTracker();
+  const saved = loadSavedJob();
+  const currentTag = resolveCurrentReleaseTag();
+  if (saved && saved.workflow === workflow.id && (!currentTag || saved.releaseTag === currentTag)) {
+    startTracking(saved, 500);
+  }
   render();
 }
 
@@ -188,6 +364,7 @@ $('build-form').addEventListener('submit', async event => {
   $('submit').textContent = '正在提交…';
   setStatus('正在提交构建请求…');
   $('actions-link').hidden = true;
+  resetTracker();
   render();
   const payload = { workflow: workflow.id, inputs: inputs(), selection: [...selected] };
   try {
@@ -202,6 +379,15 @@ $('build-form').addEventListener('submit', async event => {
     if (response.ok && result.actionsUrl) {
       $('actions-link').href = result.actionsUrl;
       $('actions-link').hidden = false;
+    }
+    if (response.ok && result.dispatchedAt) {
+      startTracking({
+        workflow: result.workflow || workflow.id,
+        dispatchedAt: result.dispatchedAt,
+        releaseTag: result.releaseTag || resolveCurrentReleaseTag(),
+        runId: '',
+        actionsUrl: result.actionsUrl || '',
+      }, 4000);
     }
   } catch {
     setStatus('请求未完成。请先查看 Actions，确认是否已启动构建，再重试。', 'error');
@@ -236,9 +422,14 @@ try {
     }
   });
   $('next').addEventListener('click', startCustomization);
-  $('change-device').addEventListener('click', () => { stage(false); $('device-search').focus(); });
+  $('change-device').addEventListener('click', () => { stopPolling(); stage(false); $('device-search').focus(); });
   $('version').addEventListener('change', loadWorkflows);
   $('workflow').addEventListener('change', loadWorkflow);
+  $('fetch-latest').addEventListener('click', fetchLatestDownloads);
+  $('refresh-status').addEventListener('click', () => {
+    if (activeJob) { stopPolling(); pollBuildStatus(pollToken); }
+    else fetchLatestDownloads();
+  });
   for (const id of ['search', 'category', 'only-selected']) $(id).addEventListener('input', render);
   $('reset').addEventListener('click', () => { selected = new Set(items().filter(p => p.default).map(p => p.id)); render(); });
   $('clear').addEventListener('click', () => { selected.clear(); render(); });
