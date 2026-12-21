@@ -188,6 +188,9 @@ jobs:
         run: bash openwrt/pull-image.sh "rockchip-armv8" "${{ github.event.inputs.luci_version }}"
 
       - name: Build Rockchip OpenWrt 25.12.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           rootfs_partsize="${{ github.event.inputs.rootfs_partsize }}"
           case "$rootfs_partsize" in
@@ -200,6 +203,8 @@ jobs:
           mkdir -p "${{ github.workspace }}/bin"
           docker run --rm -i \
             --user root \
+            -e RANDMAC_REPO \
+            -e PRIVATE_PLUGINS_TOKEN \
             -v "${{ github.workspace }}/bin:/builder/bin" \
             -v "${{ github.workspace }}/files:/builder/files" \
             -v "${{ github.workspace }}/custom:/builder/custom" \

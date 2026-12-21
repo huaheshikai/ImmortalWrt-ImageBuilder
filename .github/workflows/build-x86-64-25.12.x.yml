@@ -106,6 +106,9 @@ jobs:
           fi
 
       - name: Build ImmortalWrt-x86-64-efi 25.12.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           profile="${{ github.event.inputs.profile }}"
           case "$profile" in
@@ -128,6 +131,8 @@ jobs:
           echo "Building for rootfs_size: $profile"
           docker run --rm -i \
             --user root \
+            -e RANDMAC_REPO \
+            -e PRIVATE_PLUGINS_TOKEN \
             -v "${{ github.workspace }}/bin:/home/build/immortalwrt/bin" \
             -v "${{ github.workspace }}/files:/home/build/immortalwrt/files" \
             -v "${{ github.workspace }}/custom:/home/build/immortalwrt/files/etc/config" \

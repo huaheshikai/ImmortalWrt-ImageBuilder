@@ -183,6 +183,9 @@ jobs:
       
 
       - name: Building Rockchip ImmortalWrt 25.12.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           profile="${{ github.event.inputs.profile }}"
           include_docker="${{ github.event.inputs.include_docker }}"
@@ -206,6 +209,8 @@ jobs:
           echo "Building for profile: $profile"
           docker run --rm -i \
               --user root \
+              -e RANDMAC_REPO \
+              -e PRIVATE_PLUGINS_TOKEN \
               -v "${{ github.workspace }}/bin:/home/build/immortalwrt/bin" \
               -v "${{ github.workspace }}/files:/home/build/immortalwrt/files" \
               -v "${{ github.workspace }}/custom:/home/build/immortalwrt/files/etc/config" \

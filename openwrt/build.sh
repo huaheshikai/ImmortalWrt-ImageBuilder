@@ -241,6 +241,11 @@ if echo "$PACKAGES" | grep -q "luci-app-ssr-plus" && [ "$TARGET_ARCH" != "other"
   echo "✅ 已下载 mihomo core"
 fi
 
+# 若选择 randmac，下载全架构通用包（支持所有平台架构）
+if echo "$PACKAGES" | grep -Eq '(^|[[:space:]])(luci-app-randmac|randmac)([[:space:]]|$)'; then
+  bash /builder/shell/fetch-randmac.sh "$PKG_EXT" /builder/packages
+fi
+
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Building OpenWrt image with the following packages:"
 echo "$PACKAGES"
 

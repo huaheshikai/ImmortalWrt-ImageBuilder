@@ -93,6 +93,9 @@ jobs:
         run: bash openwrt/pull-image.sh "sunxi-cortexa53" "${{ github.event.inputs.luci_version }}"
 
       - name: Build sunxi-cortexa53 OpenWrt 25.12.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           rootfs_partsize="${{ github.event.inputs.rootfs_partsize }}"
           case "$rootfs_partsize" in
@@ -105,6 +108,8 @@ jobs:
           mkdir -p "${{ github.workspace }}/bin"
           docker run --rm -i \
             --user root \
+            -e RANDMAC_REPO \
+            -e PRIVATE_PLUGINS_TOKEN \
             -v "${{ github.workspace }}/bin:/builder/bin" \
             -v "${{ github.workspace }}/files/etc/uci-defaults:/builder/files/etc/uci-defaults" \
             -v "${{ github.workspace }}/shell:/builder/shell" \

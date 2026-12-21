@@ -104,10 +104,15 @@ jobs:
         run: bash openwrt/pull-image.sh "armsr-armv8" "${{ github.event.inputs.luci_version }}"
 
       - name: Build armsr-armv8 QEMU OpenWrt 25.12.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           mkdir -p "${{ github.workspace }}/bin"
           docker run --rm -i \
             --user root \
+            -e RANDMAC_REPO \
+            -e PRIVATE_PLUGINS_TOKEN \
             -v "${{ github.workspace }}/bin:/builder/bin" \
             -v "${{ github.workspace }}/files/etc/uci-defaults:/builder/files/etc/uci-defaults" \
             -v "${{ github.workspace }}/shell:/builder/shell" \

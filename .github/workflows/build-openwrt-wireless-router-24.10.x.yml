@@ -635,10 +635,15 @@ jobs:
           bash openwrt/pull-image.sh "$tag_prefix" "$ver"
 
       - name: Build Wireless OpenWrt 24.10.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           mkdir -p "${{ github.workspace }}/bin"
           docker run --rm -i \
             --user root \
+            -e RANDMAC_REPO \
+            -e PRIVATE_PLUGINS_TOKEN \
             -v "${{ github.workspace }}/bin:/builder/bin" \
             -v "${{ github.workspace }}/glinet:/builder/files/etc/uci-defaults" \
             -v "${{ github.workspace }}/custom:/builder/custom" \

@@ -114,6 +114,9 @@ jobs:
         run: bash openwrt/pull-image.sh "x86-64" "${{ github.event.inputs.luci_version }}"
 
       - name: Build OpenWrt x86-64 24.10.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           profile="${{ github.event.inputs.profile }}"
           case "$profile" in
@@ -126,6 +129,8 @@ jobs:
           mkdir -p "${{ github.workspace }}/bin"
           docker run --rm -i \
             --user root \
+            -e RANDMAC_REPO \
+            -e PRIVATE_PLUGINS_TOKEN \
             -v "${{ github.workspace }}/bin:/builder/bin" \
             -v "${{ github.workspace }}/files:/builder/files" \
             -v "${{ github.workspace }}/custom:/builder/custom" \

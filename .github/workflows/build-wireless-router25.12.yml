@@ -577,6 +577,9 @@ jobs:
       
     
       - name: Build Wireless ImmortalWrt 25.12.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: | 
           profile="${{ github.event.inputs.profile }}"
           echo "Building for profile: $profile"
@@ -661,6 +664,8 @@ jobs:
           
             docker run --rm -i \
               --user root \
+              -e RANDMAC_REPO \
+              -e PRIVATE_PLUGINS_TOKEN \
               -v "${{ github.workspace }}/bin:/home/build/immortalwrt/bin" \
               -v "${{ github.workspace }}/glinet:/home/build/immortalwrt/files/etc/uci-defaults" \
               -v "${{ github.workspace }}/custom:/home/build/immortalwrt/files/etc/config" \

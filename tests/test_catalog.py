@@ -16,6 +16,9 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(len(items), len({p['id'] for p in items}))
             tokens = validate_selection(items, [p['id'] for p in items if p['default']])
             self.assertIn('luci-app-run', tokens)
+            self.assertIn('luci-app-randmac', tokens)
+            self.assertIn('randmac', tokens)
+            self.assertIn('luci-i18n-randmac-zh-cn', tokens)
             self.assertEqual(validate_selection(items, []), [])
             with self.assertRaises(ValueError): validate_selection(items, ['unknown'])
     def test_conflicts_and_exclusions(self):

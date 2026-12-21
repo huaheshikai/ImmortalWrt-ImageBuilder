@@ -104,6 +104,11 @@ fi
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Building image with the following packages:"
 echo "$PACKAGES"
 
+# 若构建 luci-app-randmac 则下载全架构通用 ipk 软件包
+if echo "$PACKAGES" | grep -Eq '(^|[[:space:]])(luci-app-randmac|randmac)([[:space:]]|$)'; then
+    bash shell/fetch-randmac.sh ipk /home/build/immortalwrt/packages
+fi
+
 make image PROFILE=$PROFILE PACKAGES="$PACKAGES" FILES="/home/build/immortalwrt/files"
 
 if [ $? -ne 0 ]; then

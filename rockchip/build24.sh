@@ -112,6 +112,11 @@ else
 fi
 
 
+# 若构建 luci-app-randmac 则下载全架构通用 ipk 软件包
+if echo "$PACKAGES" | grep -Eq '(^|[[:space:]])(luci-app-randmac|randmac)([[:space:]]|$)'; then
+    bash shell/fetch-randmac.sh ipk /home/build/immortalwrt/packages
+fi
+
 make image PROFILE=$PROFILE PACKAGES="$PACKAGES" FILES="/home/build/immortalwrt/files" ROOTFS_PARTSIZE=$ROOTFS_PARTSIZE
 
 if [ $? -ne 0 ]; then

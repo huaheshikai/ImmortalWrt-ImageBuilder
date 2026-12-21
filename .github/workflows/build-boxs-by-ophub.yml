@@ -265,6 +265,9 @@ jobs:
       
       - name: Build Rootfs for Radxa and Other Boards (ImmortalWrt)
         if: ${{ github.event.inputs.skip_imagebuilder != 'true' }}
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           echo "✅ 使用 ImageBuilder 构建 rootfs"
           profiles="generic"
@@ -279,6 +282,8 @@ jobs:
             
             docker run --rm -i \
               --user root \
+              -e RANDMAC_REPO \
+              -e PRIVATE_PLUGINS_TOKEN \
               -v "${{ github.workspace }}/bin:/home/build/immortalwrt/bin" \
               -v "${{ github.workspace }}/files/etc/uci-defaults:/home/build/immortalwrt/files/etc/uci-defaults" \
               -v "${{ github.workspace }}/arch/arch.conf:/home/build/immortalwrt/files/etc/opkg/arch.conf" \

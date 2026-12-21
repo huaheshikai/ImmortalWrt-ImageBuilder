@@ -80,6 +80,9 @@ jobs:
       
       
       - name: Build raspberrypi ImmortalWrt 24.10.x
+        env:
+          RANDMAC_REPO: ${{ secrets.RANDMAC_REPO }}
+          PRIVATE_PLUGINS_TOKEN: ${{ secrets.PRIVATE_PLUGINS_TOKEN }}
         run: |
           luci_version="${{ github.event.inputs.luci_version }}"
           profiles="${{ github.event.inputs.profile }}"
@@ -111,6 +114,8 @@ jobs:
             
             docker run --rm -i \
               --user root \
+              -e RANDMAC_REPO \
+              -e PRIVATE_PLUGINS_TOKEN \
               -v "${{ github.workspace }}/bin:/home/build/immortalwrt/bin" \
               -v "${{ github.workspace }}/files/etc/uci-defaults:/home/build/immortalwrt/files/etc/uci-defaults" \
               -v "${{ github.workspace }}/arch/$ARCH:/home/build/immortalwrt/files/etc/opkg/arch.conf" \

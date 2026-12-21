@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = {'24.10': 'shell/custom-packages.sh', '25.12': 'shell/apk-custom-packages.sh'}
-DISPLAY_NAMES = {'quickstart': '首页与网络向导', 'run': 'Run 安装器', 'quickfile': 'Quickfile 文件管理', 'aurora-config': '极光主题配置', 'aurora': '极光主题', 'partexp': '分区扩容', 'bandix': 'Bandix 流量监控', 'ssr-plus': 'SSR Plus+', 'passwall': 'PassWall', 'passwall2': 'PassWall 2', 'openclash': 'OpenClash', 'clashoo': 'Clashoo', 'nikki': 'Nikki', 'lucky': 'Lucky 大吉', 'taskplan': '任务计划', 'mosdns': 'MosDNS', 'ttyd': '网页终端', 'filemanager': '文件管理', 'diskman': '磁盘管理', 'wol': '网络唤醒', 'timewol': '定时唤醒', 'commands': '自定义命令', 'openlist': 'OpenList 网盘聚合', 'rtp2httpd': 'IPTV 流媒体转发', 'adguardhome': 'AdGuard Home', 'uninstall': '高级卸载', 'advancedplus': '进阶设置', 'watchdog': '系统看门狗', 'turboacc': 'Turbo ACC 网络加速', 'appfilter': '应用过滤', 'unishare': '统一文件共享'}
+DISPLAY_NAMES = {'quickstart': '首页与网络向导', 'run': 'Run 安装器', 'randmac': '随机 MAC', 'quickfile': 'Quickfile 文件管理', 'aurora-config': '极光主题配置', 'aurora': '极光主题', 'partexp': '分区扩容', 'bandix': 'Bandix 流量监控', 'ssr-plus': 'SSR Plus+', 'passwall': 'PassWall', 'passwall2': 'PassWall 2', 'openclash': 'OpenClash', 'clashoo': 'Clashoo', 'nikki': 'Nikki', 'lucky': 'Lucky 大吉', 'taskplan': '任务计划', 'mosdns': 'MosDNS', 'ttyd': '网页终端', 'filemanager': '文件管理', 'diskman': '磁盘管理', 'wol': '网络唤醒', 'timewol': '定时唤醒', 'commands': '自定义命令', 'openlist': 'OpenList 网盘聚合', 'rtp2httpd': 'IPTV 流媒体转发', 'adguardhome': 'AdGuard Home', 'uninstall': '高级卸载', 'advancedplus': '进阶设置', 'watchdog': '系统看门狗', 'turboacc': 'Turbo ACC 网络加速', 'appfilter': '应用过滤', 'unishare': '统一文件共享'}
 FALLBACK_MODELS = ['cmcc_rax3000m-emmc-ubootmod', 'cmcc_rax3000m-nand-ubootmod', 'cmcc_a10', 'abt_asr3000-ubootmod', 'imou_lc-hx3001-ubootmod', 'jcg_q30', 'jcg_q30-ubootmod', 'xiaomi_mi-router-wr30u-112m-nmbm', 'cetron_ct3003-stock', 'xiaomi_redmi-router-ax6000', 'qihoo_360t7-ubootmod']
 
 def packages(version):
@@ -20,7 +20,7 @@ def packages(version):
             key = hashlib.sha256(' '.join(tokens).encode()).hexdigest()[:16]
             primary = next((p for p in tokens if p.startswith(('luci-app-', 'luci-i18n-', 'luci-theme-', 'luci-proto-'))), tokens[0])
             category = '系统工具'
-            for cat, names in [('代理与 VPN', 'passwall ssr clash nikki momo dae proxy vpn wireguard tailscale'), ('网络服务', 'ddns frp zerotier mwan upnp mosdns smartdns rtp iptv'), ('文件与存储', 'file samba disk mount transmission aria qbittorrent openlist share'), ('主题与界面', 'theme aurora argon quickstart')]:
+            for cat, names in [('代理与 VPN', 'passwall ssr clash nikki momo dae proxy vpn wireguard tailscale'), ('网络服务', 'ddns frp zerotier mwan upnp mosdns smartdns rtp iptv randmac'), ('文件与存储', 'file samba disk mount transmission aria qbittorrent openlist share'), ('主题与界面', 'theme aurora argon quickstart')]:
                 if any(word in primary for word in names.split()):
                     category = cat
                     break
