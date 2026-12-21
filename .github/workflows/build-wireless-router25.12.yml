@@ -66,6 +66,7 @@ on:
           - tplink_eap660hd-v1
           - xiaomi_ax3600
           - xiaomi_ax3600-stock
+          - xiaomi_ax6000
           - xiaomi_ax9000
           - xiaomi_ax9000-stock
           - cmcc_a10-stock
@@ -582,6 +583,13 @@ jobs:
           include_docker="${{ github.event.inputs.include_docker }}"
           # 默认平台
           echo "platform=mediatek/filogic" >> $GITHUB_ENV
+
+          # 读取 ipq50xx 机型文件
+          ipq50xx_models=$(tr '\n' '|' < model/ipq50xx.txt | sed 's/|$//')
+          if [[ "$profile" =~ ^($ipq50xx_models)$ ]]; then
+              case_tag="qualcommax-ipq50xx-openwrt-25.12.2"
+              case_platform="qualcommax/ipq50xx"
+          fi
 
           # 读取 ipq807x 机型文件
           ipq807x_models=$(cat model/ipq807x.txt | tr '\n' '|')

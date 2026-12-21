@@ -12,7 +12,7 @@ on:
       luci_version:
         description: "选择 OpenWrt 版本"
         required: false
-        default: "25.12.6"
+        default: "25.12.7"
         type: choice
         options:
           - 25.12.0
@@ -22,6 +22,7 @@ on:
           - 25.12.4
           - 25.12.5
           - 25.12.6
+          - 25.12.7
       profile:
         type: choice
         description: "请选择无线路由器型号"
@@ -61,6 +62,7 @@ on:
           - tplink_eap660hd-v1
           - xiaomi_ax3600
           - xiaomi_ax3600-stock
+          - xiaomi_ax6000
           - xiaomi_ax9000
           - xiaomi_ax9000-stock
           - cmcc_a10-stock
@@ -571,11 +573,16 @@ jobs:
           target_arch="arm64-a53"
           is_snapshot="no"
 
+          ipq50xx_models=$(tr '\n' '|' < model/ipq50xx.txt | sed 's/|$//')
           ipq807x_models=$(tr '\n' '|' < model/ipq807x.txt | sed 's/|$//')
           mt7621_models=$(tr '\n' '|' < model/mt7621.txt | sed 's/|$//')
           bcm53xx_models=$(tr '\n' '|' < model/bcm53xx.txt | sed 's/|$//')
 
-          if [[ "$profile" =~ ^($ipq807x_models)$ ]]; then
+          if [[ "$profile" =~ ^($ipq50xx_models)$ ]]; then
+              tag_prefix="qualcommax-ipq50xx"
+              platform="qualcommax/ipq50xx"
+              target_arch="arm64-a53"
+          elif [[ "$profile" =~ ^($ipq807x_models)$ ]]; then
               tag_prefix="qualcommax-ipq807x"
               platform="qualcommax/ipq807x"
               target_arch="arm64"
