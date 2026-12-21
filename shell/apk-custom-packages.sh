@@ -9,7 +9,7 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-quickstart-zh-cn"
 # 新增Run安装器 用于快速安装makeself打包的run文件 目前和quickfile的nginx配置冲突 请勿同时集成quickfile
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-run"
 # 随机 MAC 地址
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES randmac luci-app-randmac luci-i18n-randmac-zh-cn"
+#CUSTOM_PACKAGES="$CUSTOM_PACKAGES randmac luci-app-randmac luci-i18n-randmac-zh-cn"
 # 新增非常好用的文件管理器 by github sbwml
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES bash quickfile luci-app-quickfile luci-i18n-quickfile-zh-cn"
 # 极光主题和配置 by github eamonxg
