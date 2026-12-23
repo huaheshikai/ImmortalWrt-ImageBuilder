@@ -64,6 +64,6 @@ test('status endpoint returns direct release download links after build succeeds
     assert.equal(data.status, 'completed');
     assert.equal(data.conclusion, 'success');
     assert.equal(data.assets.length, 1);
-    assert.match(data.assets[0].downloadUrl, /openwrt-25\.12\.6/);
+    assert.equal(data.assets[0].downloadUrl, 'https://gh.321122.xyz/https://github.com/huaheshikai/ImmortalWrt-ImageBuilder/releases/download/OpenWrt-x86-64/openwrt-25.12.6-x86-64-generic-squashfs-combined-efi.img.gz');
   } finally { globalThis.fetch = saved; }
 });

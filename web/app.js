@@ -321,7 +321,7 @@ function loadWorkflow() {
     $('parameters').append(label);
   }
   const notes = [];
-  if (workflow.distro === 'openwrt') notes.push('官方 OpenWrt 镜像，自动适配官方基础包并预置中文 LuCI。');
+  if (workflow.distro === 'openwrt') notes.push('官方 OpenWrt 内核镜像，自动叠加 ImmortalWrt 用户态扩展源（packages/luci）以兼容常用插件，并预置中文 LuCI。');
   if (workflow.family === '无线路由器') notes.push('部分机型由现有构建流程使用快照版或 23.05 分支构建。');
   $('workflow-note').textContent = notes.join(' ');
   setStatus('');

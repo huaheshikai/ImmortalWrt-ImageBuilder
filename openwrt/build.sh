@@ -178,6 +178,87 @@ else
   fi
 fi
 
+# ============= 叠加 ImmortalWrt 纯用户态扩展源（仅 packages + luci）=============
+# 保留官方 OpenWrt 的 core / kmods / base，绝不替换内核与基础系统，仅补充官方源缺失的用户态与 LuCI 插件
+add_immortalwrt_userspace_feeds() {
+  if [ "$IS_SNAPSHOT" = "yes" ]; then
+    echo "ℹ️ Snapshot 版本跳过 ImmortalWrt 扩展源叠加"
+    return 0
+  fi
+
+  local pkg_arch=""
+  if [ -f .config ]; then
+    pkg_arch=$(sed -n 's/^CONFIG_TARGET_ARCH_PACKAGES="\([^"]*\)"/\1/p' .config | head -n1)
+  fi
+  if [ -z "$pkg_arch" ]; then
+    echo "⚠️ 未能从 .config 解析目标架构，跳过 ImmortalWrt 扩展源叠加"
+    return 0
+  fi
+
+  local imm_series imm_fallback imm_latest imm_ver
+  case "${OPENWRT_VERSION:-}" in
+    23.05.*)
+      imm_series="23.05"
+      imm_fallback="23.05.4"
+      ;;
+    *)
+      if [ "$OPENWRT_SERIES" = "25.12" ]; then
+        imm_series="25.12"
+        imm_fallback="25.12.2"
+      else
+        imm_series="24.10"
+        imm_fallback="24.10.7"
+      fi
+      ;;
+  esac
+
+  imm_latest=$(curl -fsSL --max-time 10 "https://downloads.immortalwrt.org/releases/" 2>/dev/null \
+    | grep -oE "${imm_series}\.[0-9]+" | sort -Vu | tail -n1 || true)
+  imm_ver="${imm_latest:-$imm_fallback}"
+  echo "📦 目标架构: ${pkg_arch}，准备叠加 ImmortalWrt ${imm_ver} 用户态扩展源 (packages / luci)"
+
+  mkdir -p /builder/keys
+  if [ "$OPENWRT_SERIES" = "25.12" ]; then
+    if [ -f /builder/openwrt/keys/immortalwrt-25.12.pem ]; then
+      cp -f /builder/openwrt/keys/immortalwrt-25.12.pem /builder/keys/immortalwrt-25.12.pem
+    fi
+    if [ -f repositories ]; then
+      for feed in packages luci; do
+        local feed_url="https://downloads.immortalwrt.org/releases/${imm_ver}/packages/${pkg_arch}/${feed}/packages.adb"
+        if curl -fsSI --max-time 10 "$feed_url" >/dev/null 2>&1; then
+          if ! grep -Fq "$feed_url" repositories; then
+            echo "$feed_url" >> repositories
+            echo "✅ 已叠加 ImmortalWrt 扩展源: $feed_url"
+          fi
+        else
+          echo "⚠️ 跳过不可达的 ImmortalWrt 扩展源: $feed_url"
+        fi
+      done
+    fi
+  else
+    for key_file in 3fd9011f340b50dd 682970064b87a917; do
+      if [ -f "/builder/openwrt/keys/${key_file}" ]; then
+        cp -f "/builder/openwrt/keys/${key_file}" "/builder/keys/${key_file}"
+      fi
+    done
+    if [ -f repositories.conf ]; then
+      for feed in packages luci; do
+        local feed_url="https://downloads.immortalwrt.org/releases/${imm_ver}/packages/${pkg_arch}/${feed}"
+        if curl -fsSI --max-time 10 "${feed_url}/Packages.gz" >/dev/null 2>&1; then
+          if ! grep -Fq "src/gz immortalwrt_${feed} " repositories.conf; then
+            echo "src/gz immortalwrt_${feed} ${feed_url}" >> repositories.conf
+            echo "✅ 已叠加 ImmortalWrt 扩展源: $feed_url"
+          fi
+        else
+          echo "⚠️ 跳过不可达的 ImmortalWrt 扩展源: $feed_url"
+        fi
+      done
+    fi
+  fi
+}
+
+add_immortalwrt_userspace_feeds
+
 # ============= 官方 OpenWrt 仓库基础包（已剔除 ImmortalWrt 独有包）=============
 PACKAGES=""
 PACKAGES="$PACKAGES curl luci luci-ssl luci-i18n-base-zh-cn"
@@ -203,6 +284,20 @@ fi
 if [ "$IS_SNAPSHOT" != "yes" ]; then
   PACKAGES="$PACKAGES $CUSTOM_PACKAGES"
 fi
+
+# 过滤依赖 ImmortalWrt 定制内核模块（kmod-*）的插件，避免官方 OpenWrt 内核下编译失败
+FILTERED_PACKAGES=""
+for pkg in $PACKAGES; do
+  case "$pkg" in
+    luci-app-turboacc|luci-app-appfilter|luci-i18n-appfilter-zh-cn)
+      echo "⚠️ 跳过仅兼容 ImmortalWrt 定制内核的插件: $pkg"
+      ;;
+    *)
+      FILTERED_PACKAGES="$FILTERED_PACKAGES $pkg"
+      ;;
+  esac
+done
+PACKAGES="${FILTERED_PACKAGES# }"
 
 # 若选择 OpenClash，按架构下载内核与最新客户端
 if echo "$PACKAGES" | grep -q "luci-app-openclash" && [ "$TARGET_ARCH" != "other" ]; then

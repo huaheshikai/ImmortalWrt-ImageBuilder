@@ -1,7 +1,13 @@
 import catalog from './catalog.json' with { type: 'json' };
 
 const repo = 'huaheshikai/ImmortalWrt-ImageBuilder';
+const downloadProxy = 'https://gh.321122.xyz/';
 const reply = (status, message, extra = {}) => Response.json({ message, ...extra }, { status, headers: { 'Cache-Control': 'no-store' } });
+
+export function formatDownloadUrl(url) {
+  if (typeof url !== 'string' || !url.startsWith('https://')) return '';
+  return url.startsWith(downloadProxy) ? url : `${downloadProxy}${url}`;
+}
 const githubHeaders = token => ({
   Authorization: `Bearer ${token}`,
   Accept: 'application/vnd.github+json',
@@ -94,7 +100,7 @@ export async function handleBuild({ request, env }) {
 function mapAssets(release, minUpdatedMs = 0) {
   const all = (release?.assets || [])
     .filter(a => typeof a?.browser_download_url === 'string' && a.browser_download_url.startsWith('https://'))
-    .map(a => ({ name: String(a.name || ''), size: Number(a.size || 0), updatedAt: String(a.updated_at || ''), downloadUrl: a.browser_download_url }))
+    .map(a => ({ name: String(a.name || ''), size: Number(a.size || 0), updatedAt: String(a.updated_at || ''), downloadUrl: formatDownloadUrl(a.browser_download_url) }))
     .sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
   const fresh = minUpdatedMs ? all.filter(a => Date.parse(a.updatedAt || 0) >= minUpdatedMs) : all;
   return { assets: (fresh.length ? fresh : all).slice(0, 12), totalAssets: all.length, filteredFresh: Boolean(minUpdatedMs && fresh.length) };
