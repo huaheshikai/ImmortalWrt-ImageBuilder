@@ -54,6 +54,12 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(openwrt_workflows), 17)
         self.assertEqual({w['version'] for w in openwrt_workflows}, {'24.10', '25.12'})
         self.assertTrue(all(w.get('releaseTag') for w in data['workflows']))
+        self.assertEqual(len(data['workflows']), 34)
+        for w in data['workflows']:
+            wan_field = next(f for f in w['inputs'] if f['name'] == 'allow_wan_access')
+            self.assertEqual(wan_field['default'], 'false')
+        self.assertNotIn("firewall.@zone[1].input='ACCEPT'", (ROOT / 'files/etc/uci-defaults/99-custom.sh').read_text())
+        self.assertNotIn("firewall.@zone[1].input='ACCEPT'", (ROOT / 'glinet/99-custom.sh').read_text())
         for w in openwrt_workflows:
             ver_field = next(f for f in w['inputs'] if f['name'] == 'luci_version')
             if w['version'] == '25.12':

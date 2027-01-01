@@ -10,12 +10,13 @@ on:
       luci_version:
         description: "选择luci版本"
         required: false
-        default: "25.12.1"
+        default: "25.12.3"
         type: choice
         options:
           - 25.12.0
           - 25.12.1
           - 25.12.2
+          - 25.12.3
       profile:
         type: choice
         description: |
@@ -99,6 +100,26 @@ on:
           - '2G'
           - '3G'
           - '4G'
+      luci_theme:
+        description: "选择刷机后默认显示的主题。Bootstrap 为系统内置保底(不额外装包)；其余三项会追加安装并设为默认"
+        required: false
+        default: "Bootstrap（内置保底）"
+        type: choice
+        options:
+          - 'Bootstrap（内置保底）'
+          - 'Carbon主题'
+          - 'Argon主题'
+          - 'Aurora极光主题'
+      allow_unsigned_apk:
+        description: "允许安装未签名 APK（勾选后固件软件包页面自动放行；取消勾选保持系统默认）"
+        required: false
+        default: true
+        type: boolean
+      enable_runinstaller:
+        description: "集成 软件安装器"
+        required: false
+        type: boolean
+        default: true
       enable_store:
         description: "集成 store 商店"
         required: false
@@ -127,6 +148,11 @@ on:
       pppoe_password:
         description: "宽带密码 (若启用PPPoE)"
         required: false
+      allow_wan_access:
+        description: "是否放行 WAN 口入站防火墙（默认关闭，防止公网暴露；仅按需开启）"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -148,8 +174,24 @@ jobs:
         run: python3 scripts/apply-selection.py --version 25.12
 
       - name: Set executable permissions
-        run: chmod +x ${{ github.workspace }}/rockchip/build24.sh
+        run: chmod +x ${{ github.workspace }}/rockchip/build25.sh
       
+      - name: Configure WAN firewall access
+        run: |
+          if [ "${{ github.event.inputs.allow_wan_access }}" = "true" ]; then
+            cat <<'EOF' > files/etc/uci-defaults/98-wan-access.sh
+          #!/bin/sh
+          uci set firewall.@zone[1].input='ACCEPT'
+          uci commit firewall
+          exit 0
+          EOF
+            chmod +x files/etc/uci-defaults/98-wan-access.sh
+            cp files/etc/uci-defaults/98-wan-access.sh glinet/98-wan-access.sh
+            echo "⚠️ 已启用 WAN 口入站放行（仅建议首次调试使用，调试后请关闭）"
+          else
+            echo "🔒 默认保持 WAN 口入站拦截，防止公网暴露"
+          fi
+
       - name: Save Custom Router IP into OpenWrt files
         run: |
           mkdir -p "${{ github.workspace }}/custom"
@@ -166,6 +208,50 @@ jobs:
             fi
           fi
 
+      - name: Enable apk untrusted install (25.x)
+        run: |
+          if [ "${{ github.event.inputs.allow_unsigned_apk }}" = "true" ]; then
+            cp -r files-25/. files/
+            echo "✅ 已集成: 固件软件包页面允许安装未签名 apk"
+          else
+            echo "❎ 未勾选: 保持系统默认，不放开未签名 apk 安装"
+          fi
+      - name: Select default theme
+        run: |
+          case "${{ github.event.inputs.luci_theme }}" in
+            "Argon主题")
+              echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-theme-argon luci-app-argon-config luci-i18n-argon-config-zh-cn"' >> shell/apk-custom-packages.sh
+              BASE=/luci-static/argon
+              ;;
+            "Aurora极光主题")
+              echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-theme-aurora luci-app-aurora-config luci-i18n-aurora-config-zh-cn"' >> shell/apk-custom-packages.sh
+              BASE=/luci-static/aurora
+              ;;
+            "Bootstrap（内置保底）")
+              BASE=/luci-static/bootstrap
+              ;;
+            *)
+              echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-theme-carbon"' >> shell/apk-custom-packages.sh
+              BASE=/luci-static/carbon
+              ;;
+          esac
+          if [ -n "$BASE" ]; then
+            {
+              echo '#!/bin/sh'
+              echo "uci set luci.main.mediaurlbase=$BASE"
+              echo 'uci commit luci'
+            } > files/etc/uci-defaults/99-theme.sh
+          else
+            echo "Bootstrap 主题无已知包，仅设置默认主题"
+          fi
+      - name: Enable Software Installer (luci-app-run)
+        run: |
+          if [ "${{ github.event.inputs.enable_runinstaller }}" == "true" ]; then
+            echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-run"' >> shell/apk-custom-packages.sh
+            echo "✅ 已追加 软件安装器"
+          else
+            echo "❎ 未启用 软件安装器"
+          fi
       - name: Enable Store integration
         run: |
           if [ "${{ github.event.inputs.enable_store }}" == "true" ]; then

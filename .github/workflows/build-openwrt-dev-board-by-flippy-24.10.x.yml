@@ -84,6 +84,11 @@ on:
         description: "设置打包作者的名称"
         required: true
         default: "wukongdaily"
+      allow_wan_access:
+        description: "是否放行 WAN 口入站防火墙（默认关闭，防止公网暴露；仅按需开启）"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -102,6 +107,22 @@ jobs:
 
       - name: Set executable permissions
         run: chmod +x ${{ github.workspace }}/openwrt/build.sh ${{ github.workspace }}/openwrt/pull-image.sh ${{ github.workspace }}/openwrt/98-openwrt-zh.sh
+
+      - name: Configure WAN firewall access
+        run: |
+          if [ "${{ github.event.inputs.allow_wan_access }}" = "true" ]; then
+            cat <<'EOF' > files/etc/uci-defaults/98-wan-access.sh
+          #!/bin/sh
+          uci set firewall.@zone[1].input='ACCEPT'
+          uci commit firewall
+          exit 0
+          EOF
+            chmod +x files/etc/uci-defaults/98-wan-access.sh
+            cp files/etc/uci-defaults/98-wan-access.sh glinet/98-wan-access.sh
+            echo "⚠️ 已启用 WAN 口入站放行（仅建议首次调试使用，调试后请关闭）"
+          else
+            echo "🔒 默认保持 WAN 口入站拦截，防止公网暴露"
+          fi
 
       - name: Pull official OpenWrt ImageBuilder
         run: bash openwrt/pull-image.sh "armsr-armv8" "${{ github.event.inputs.luci_version }}"
